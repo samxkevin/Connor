@@ -1,4 +1,4 @@
-from app.providers.local_llm import HardwareProfile, LocalLLMProvider, choose_model
+from app.providers.local_llm import HardwareProfile, LocalLLMProvider, choose_model, detect_hardware
 
 
 def test_selects_quantized_compact_model_for_sufficient_gpu():
@@ -23,6 +23,27 @@ def test_cpu_profile_uses_small_local_model_without_quantization():
 def test_explicit_model_selection_is_preserved():
     chosen = choose_model(HardwareProfile(False, None, 0.0, 8.0), "local/test-model")
     assert chosen.model_id == "local/test-model"
+
+
+def test_detect_hardware_uses_free_vram_when_available():
+    class FakeCuda:
+        @staticmethod
+        def is_available():
+            return True
+        @staticmethod
+        def current_device():
+            return 0
+        @staticmethod
+        def get_device_properties(_index):
+            return type("Properties", (), {"name": "fake GPU", "total_memory": 12 * 1024**3})()
+        @staticmethod
+        def mem_get_info(_index):
+            return 4 * 1024**3, 12 * 1024**3
+
+    fake_torch = type("FakeTorch", (), {"cuda": FakeCuda})
+    profile = detect_hardware(fake_torch)
+    assert profile.cuda_available and profile.gpu_name == "fake GPU"
+    assert profile.vram_gb == 4.0
 
 
 def test_load_failure_is_explicit(monkeypatch):

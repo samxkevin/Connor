@@ -38,7 +38,13 @@ def detect_hardware(torch_module: Any | None = None) -> HardwareProfile:
     if cuda:
         properties = torch.cuda.get_device_properties(torch.cuda.current_device())
         gpu_name = str(properties.name)
-        vram = float(properties.total_memory) / (1024 ** 3)
+        # Prefer currently free VRAM, because model selection must leave room for
+        # the embedding model, activations and notebook/runtime overhead.
+        try:
+            free_bytes, _total_bytes = torch.cuda.mem_get_info(torch.cuda.current_device())
+            vram = float(free_bytes) / (1024 ** 3)
+        except Exception:
+            vram = float(properties.total_memory) / (1024 ** 3)
     ram = 0.0
     try:
         psutil = importlib.import_module("psutil")
