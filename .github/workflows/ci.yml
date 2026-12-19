@@ -31,11 +31,10 @@ jobs:
       MCP_PORT: "8001"
       MCP_URL: http://127.0.0.1:8001/mcp
       CORS_ORIGINS: http://localhost:3000
-      MODEL_PROVIDER: none
       RUN_DB_INTEGRATION: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
           cache: pip
@@ -116,8 +115,8 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -125,16 +124,50 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Production dependency security audit
+      - name: Frontend dependency security audit
         working-directory: frontend
-        run: npm audit --omit=dev
+        run: npm audit
+      - name: Frontend unit and component tests
+        working-directory: frontend
+        run: npm test
+      - name: Frontend lint and strict typecheck
+        working-directory: frontend
+        run: npm run lint && npm run typecheck
       - name: Build Next.js frontend
         working-directory: frontend
         run: npm run build
 
   compose:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Validate Compose configuration
         run: docker compose config --quiet
+      - name: Build and start the full Compose stack
+        run: docker compose up -d --build
+      - name: Verify readiness, indexing, and API-to-MCP-to-PostgreSQL request
+        run: |
+          python - <<'PY'
+          import json, time, urllib.error, urllib.request
+          deadline=time.monotonic()+360
+          while time.monotonic()<deadline:
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=4) as response:
+                      if response.status==200: break
+              except Exception:
+                  time.sleep(3)
+          else:
+              raise SystemExit('Compose API did not become ready; logs should identify the unavailable dependency')
+          request=urllib.request.Request('http://127.0.0.1:8000/api/ask',data=json.dumps({'question':'How many leave days does E102 have left?'}).encode(),headers={'Content-Type':'application/json'},method='POST')
+          with urllib.request.urlopen(request,timeout=20) as response: result=json.load(response)
+          assert result['route']=='mcp' and '12.5 days' in result['answer'] and result['tools']==['get_my_leave_balance'],result
+          print('Compose API -> MCP -> PostgreSQL returned synthetic E102 balance')
+          PY
+          docker compose exec -T db psql -U connor -d connor -Atc "SELECT count(*) FROM policy_chunks" | grep -Eq '^[1-9][0-9]*$'
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop Compose stack
+        if: always()
+        run: docker compose down --volumes

@@ -1,0 +1,14 @@
+[
+  {"id":"leave_notice","query":"How many working days ahead should I request annual leave?","sources":["leave-and-attendance.md"],"section":"Annual leave","answerable":true},
+  {"id":"leave_approval","query":"Who must approve an annual leave request?","sources":["leave-and-attendance.md"],"section":"Annual leave","answerable":true},
+  {"id":"sick_certificate","query":"When is a medical certificate required for sick leave?","sources":["sick-leave.md"],"section":"Reporting illness","answerable":true},
+  {"id":"remote_approval","query":"Who approves requests for remote work?","sources":["work-from-home.md"],"section":"Remote work requests","answerable":true},
+  {"id":"password_mfa","query":"What should I do if I suspect my password was compromised?","sources":["password-and-access.md"],"section":"Account security","answerable":true},
+  {"id":"laptop_loss","query":"What steps should I take when my company laptop is lost?","sources":["it-equipment.md"],"section":"Equipment assignment","answerable":true},
+  {"id":"escalation","query":"How do I escalate an unresolved helpdesk issue?","sources":["helpdesk-escalation.md"],"section":"Requesting support","answerable":true},
+  {"id":"leave_carryover","query":"How many unused annual leave days may carry over?","sources":["leave-and-attendance.md"],"section":"Annual leave","answerable":true},
+  {"id":"policy_absence","query":"What is the policy for absence notification and attendance?","sources":["leave-and-attendance.md"],"section":"Attendance","answerable":true},
+  {"id":"unsupported_relocation","query":"What relocation allowance applies to moving overseas?","sources":[],"section":"", "answerable":false},
+  {"id":"unsupported_dental","query":"Which dental provider is covered by the plan?","sources":[],"section":"", "answerable":false},
+  {"id":"unsupported_bonus","query":"What is the annual performance bonus amount?","sources":[],"section":"", "answerable":false}
+]

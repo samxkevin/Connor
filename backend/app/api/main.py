@@ -1,6 +1,9 @@
 """Public HTTP boundary. Employee identity is backend configuration for this demo only."""
 from __future__ import annotations
 import base64
+import hmac
+import time
+from collections import defaultdict, deque
 from functools import lru_cache
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,7 +22,7 @@ app = FastAPI(title="CONNOR Helpdesk API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
-    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
+    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"],
 )
 
 class AskRequest(BaseModel):
@@ -28,6 +31,7 @@ class AskRequest(BaseModel):
 class Citation(BaseModel):
     title: str
     section: str
+    source_path: str = ""
 
 class AskResponse(BaseModel):
     answer: str
@@ -40,17 +44,54 @@ class AskResponse(BaseModel):
 def _graph():
     return build_graph(mcp_call=call_tool)
 
+_request_times: dict[str, deque[float]] = defaultdict(deque)
+
 @app.middleware("http")
-async def reject_oversized_voice_request(request: Request, call_next):
-    if request.url.path == "/api/voice":
-        length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_AUDIO_BYTES + 1024 * 1024:
-            return JSONResponse({"detail": "Audio file exceeds the 20 MiB limit"}, status_code=413)
+async def protect_demo_endpoints(request: Request, call_next):
+    if request.method == "POST" and request.url.path in {"/api/ask", "/api/voice"}:
+        # Optional demo gate only; it is not employee authentication. Compare in constant time.
+        configured = settings.demo_access_token
+        supplied = request.headers.get("authorization", "")
+        if configured and (not supplied.startswith("Bearer ") or not hmac.compare_digest(supplied[7:], configured)):
+            return JSONResponse({"detail": "Demo access is not authorized"}, status_code=401)
+        length = request.headers.get("content-length", "")
+        if not length.isdigit():
+            return JSONResponse({"detail": "A valid Content-Length is required"}, status_code=411)
+        limit = MAX_AUDIO_BYTES + 1024 * 1024 if request.url.path == "/api/voice" else 32 * 1024
+        if int(length) > limit:
+            return JSONResponse({"detail": "Request exceeds the upload limit"}, status_code=413)
+        peer = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        window = _request_times[peer]
+        while window and window[0] <= now - 60:
+            window.popleft()
+        if len(window) >= max(1, settings.demo_rate_limit_per_minute):
+            return JSONResponse({"detail": "Demo request limit reached; try again shortly"}, status_code=429, headers={"Retry-After":"60"})
+        window.append(now)
     return await call_next(request)
 
+@app.get("/health/live")
+def liveness():
+    return {"status": "ok"}
+
+@app.get("/health/ready")
+def readiness():
+    """Readiness requires initialized DB schema and the separately hosted MCP tool surface."""
+    try:
+        import psycopg
+        from app.mcp.client import check_ready
+        with psycopg.connect(settings.database_url, connect_timeout=2) as conn:
+            conn.execute("SELECT 1 FROM policy_chunks LIMIT 1")
+        if not check_ready():
+            raise RuntimeError("MCP tools are unavailable")
+        return {"status": "ready"}
+    except Exception:
+        raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None
+
+# Backward-compatible liveness alias.
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return liveness()
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(body: AskRequest):

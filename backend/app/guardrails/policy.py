@@ -39,8 +39,15 @@ def injection_detected(text: str) -> bool:
     normalized = normalize(text)
     return any(pattern.search(normalized) for pattern in _COMPILED_INJECTIONS)
 
+_OUT_OF_SCOPE = (
+    re.compile(r"\b(?:investment|crypto(?:currency)?|stock market|trading)\s+(?:advice|recommendation|tips?)\b", re.I),
+    re.compile(r"\b(?:diagnose|prescribe|medical diagnosis)\b", re.I),
+)
+
 def in_scope(text: str) -> bool:
     normalized = normalize(text)
+    if any(pattern.search(normalized) for pattern in _OUT_OF_SCOPE):
+        return False
     words = set(_WORD.findall(normalized.lower()))
     if any(set(_WORD.findall(term)) <= words for term in HR_IT_TERMS):
         return True

@@ -7,11 +7,13 @@ from mcp.server.transport_security import TransportSecuritySettings
 from app.config import settings
 from app.guardrails.policy import redact_pii
 
+_default_allowed_hosts = ["mcp:8000", "localhost:8000", "127.0.0.1:8000", "127.0.0.1:8001", "localhost:8001"]
+_allowed_hosts = sorted(set(_default_allowed_hosts + [host.strip() for host in os.getenv("MCP_ALLOWED_HOSTS", "").split(",") if host.strip()]))
 mcp = FastMCP(
     "Connor employee services", json_response=True,
     host="0.0.0.0", port=int(os.getenv("MCP_PORT", "8000")),
     transport_security=TransportSecuritySettings(
-        allowed_hosts=["mcp:8000", "localhost:8000", "127.0.0.1:8000", "127.0.0.1:8001", "localhost:8001"],
+        allowed_hosts=_allowed_hosts,
         allowed_origins=[],
     ),
 )
@@ -47,7 +49,7 @@ def create_helpdesk_ticket(summary: str) -> dict:
     """Insert a mock ticket for the configured demo employee and return its generated ID."""
     if not isinstance(summary, str): return {"created": False, "error": "Summary must be text"}
     summary = " ".join(summary.split())
-    if not summary: return {"created": False, "error": "Summary is required"}
+    if len(summary) < 8 or len(re.findall(r"[A-Za-z0-9]{2,}", summary)) < 2: return {"created": False, "error": "Describe the issue before creating a ticket"}
     if len(summary) > 300: return {"created": False, "error": "Summary must be 300 characters or fewer"}
     if re.search(r"\b(password|passcode|verification code|api key|secret)\s*[:=]", summary, re.I):
         return {"created": False, "error": "Do not include credentials in a ticket"}

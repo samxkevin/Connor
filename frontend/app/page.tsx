@@ -1,11 +1,75 @@
 'use client';
-import { useRef, useState } from 'react';
-const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '');
-type Result={answer:string;citations:{title:string;section:string}[];route:string;refusal:boolean;tools:string[];transcript?:string;audio_base64?:string};
-function parseResult(value:unknown):Result{if(!value||typeof value!=='object')throw new Error('The helpdesk returned an invalid response');const x=value as Record<string,unknown>;if(typeof x.answer!=='string'||typeof x.route!=='string'||typeof x.refusal!=='boolean'||!Array.isArray(x.citations)||!Array.isArray(x.tools))throw new Error('The helpdesk returned an invalid response');if(!x.citations.every((c:any)=>c&&typeof c.title==='string'&&typeof c.section==='string')||!x.tools.every(t=>typeof t==='string'))throw new Error('The helpdesk returned malformed source metadata');return x as unknown as Result}
-async function errorText(response:Response){try{const body=await response.json();return typeof body.detail==='string'?body.detail:'Request failed'}catch{return 'Request failed'}}
-export default function Home(){const [q,setQ]=useState('');const [r,setR]=useState<Result|null>(null);const [busy,setBusy]=useState(false);const [err,setErr]=useState('');const [audio,setAudio]=useState<string|null>(null);const [recording,setRecording]=useState(false);const recorder=useRef<MediaRecorder|null>(null);const chunks=useRef<Blob[]>([]);
-async function toggleRecording(){if(recording){recorder.current?.stop();setRecording(false);return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(stream);recorder.current=mr;chunks.current=[];mr.ondataavailable=e=>{if(e.data.size)chunks.current.push(e.data)};mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'});void record(new File([blob],'question.webm',{type:blob.type}))};mr.start();setRecording(true)}catch{setErr('Microphone permission or recording is unavailable in this browser.')}}
-async function ask(question=q){if(!question.trim())return;setBusy(true);setErr('');setR(null);setAudio(null);try{if(!API)throw new Error('Set NEXT_PUBLIC_API_URL to the deployed CONNOR API');const x=await fetch(`${API}/api/ask`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});if(!x.ok)throw new Error(await errorText(x));setR(parseResult(await x.json()))}catch(e){setErr(e instanceof Error?e.message:'Service unavailable')}finally{setBusy(false)}}
-async function record(file?:File){if(!file)return;setBusy(true);setErr('');setAudio(null);try{if(!API)throw new Error('Set NEXT_PUBLIC_API_URL to the deployed CONNOR API');const fd=new FormData();fd.append('file',file);const x=await fetch(`${API}/api/voice`,{method:'POST',body:fd});if(!x.ok)throw new Error(await errorText(x));const data=parseResult(await x.json());if(typeof data.transcript!=='string'||typeof data.audio_base64!=='string'||!/^[A-Za-z0-9+/]+=*$/.test(data.audio_base64))throw new Error('The voice service returned invalid audio data');setQ(data.transcript);setR(data);setAudio(`data:audio/mp3;base64,${data.audio_base64}`)}catch(e){setErr(e instanceof Error?e.message:'Voice unavailable')}finally{setBusy(false)}}
-return <main><header><div className="brand">C<span>•</span></div><div><b>CONNOR</b><small>Your intelligent workplace companion</small></div><aside>DEMO ACCOUNT · E102</aside></header><section className="hero"><label>WORKPLACE SUPPORT, MADE SIMPLE</label><h1>How can I help<br/><em>you today?</em></h1><p>Ask about workplace policies, IT support, or your employee services.</p></section><section className="examples">{['How do I request annual leave?','How many leave days does E102 have left?','What should I do if my work laptop is lost?'].map(s=><button onClick={()=>{setQ(s);ask(s)}} key={s}>{s}<span>↗</span></button>)}</section><section className="panel"><textarea value={q} onChange={e=>setQ(e.target.value)} placeholder="Ask a workplace question…" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask()}}}/><div className="controls"><button className="mic" type="button" disabled={busy} onClick={toggleRecording}>{recording?'■ Stop recording':'🎙 Speak'}</button><small>Responses are grounded in policy or employee systems.</small><button disabled={busy||!q.trim()} onClick={()=>ask()}>{busy?'Working…':'Ask Connor →'}</button></div></section>{err&&<div className="error">{err}</div>}{busy&&<div className="loading">Checking the right workplace sources…</div>}{r&&<article className={r.refusal?'response refusal':'response'}><div className="meta">{r.route?.toUpperCase()} {r.tools?.length?` · TOOL: ${r.tools.join(', ')}`:''}</div><p>{r.answer}</p>{r.citations?.length>0&&<div className="citations"><b>Sources</b>{r.citations.map((c,i)=><span key={i}>{c.title} · {c.section}</span>)}</div>}{audio&&<audio controls src={audio}/>}</article>}<footer><span>CONNOR / INTERNAL HELP DESK</span><span>Synthetic demo · Not production authentication</span></footer></main>}
+import { useEffect, useRef, useState } from 'react';
+import { requestConnor, type ConnorResult } from '../lib/api';
+
+function SourceList({ citations }: { citations: ConnorResult['citations'] }) {
+  if (!citations.length) return null;
+  return <section className="citations" aria-label="Policy sources"><b>Sources</b>{citations.map(source => <div className="source" key={`${source.source_path}-${source.section}-${source.title}`}><span aria-hidden="true">▤</span><span><strong>{source.title}</strong><small>{source.section} · {source.source_path || 'Policy source'}</small></span></div>)}</section>;
+}
+function AnswerCard({ result, audioUrl }: { result: ConnorResult; audioUrl: string | null }) {
+  return <article className={`response ${result.refusal ? 'refusal' : ''}`} aria-live="polite"><div className="meta"><span>{result.route.toUpperCase()}</span>{result.tools.map(tool => <span className="tool" key={tool}>{tool.replaceAll('_', ' ')}</span>)}</div><p>{result.answer}</p>{result.transcript && <p className="transcript"><b>Recognized:</b> {result.transcript}</p>}<SourceList citations={result.citations}/>{audioUrl && <audio controls preload="none" src={audioUrl} aria-label="Connor spoken answer"><track kind="captions" srcLang="en" label="Answer transcript" src={`data:text/vtt;charset=utf-8,${encodeURIComponent(`WEBVTT\n\n00:00:00.000 --> 00:01:00.000\n${result.answer}`)}`} default/></audio>}</article>;
+}
+export default function Home() {
+  const [question, setQuestion] = useState('');
+  const [result, setResult] = useState<ConnorResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [recording, setRecording] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const mediaStream = useRef<MediaStream | null>(null);
+  const recordingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const busyRef = useRef(false);
+  useEffect(() => () => {
+    if (recordingTimer.current) clearTimeout(recordingTimer.current);
+    if (recorder.current && recorder.current.state !== 'inactive') { recorder.current.onstop = null; recorder.current.stop(); }
+mediaStream.current?.getTracks().forEach(track => { track.stop(); });
+  }, []);
+
+  async function ask(text = question) {
+    if (busyRef.current || !text.trim()) return;
+    busyRef.current = true; setBusy(true); setError(''); setResult(null); setAudioUrl(null);
+    try { setResult(await requestConnor('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question:text.trim()}) })); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Helpdesk service unavailable'); }
+    finally { busyRef.current = false; setBusy(false); }
+  }
+  async function sendAudio(blob: Blob) {
+    if (!blob.size) { setError('No speech was recorded. Please try again.'); return; }
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setError(''); setResult(null); setAudioUrl(null);
+    try {
+      const form = new FormData(); form.append('file', new File([blob], 'question.webm', {type:blob.type || 'audio/webm'}));
+      const data = await requestConnor('/api/voice', {method:'POST', body:form});
+      if (typeof data.transcript !== 'string' || typeof data.audio_base64 !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(data.audio_base64)) throw new Error('Voice service returned invalid transcription or audio');
+      setQuestion(data.transcript); setResult(data); setAudioUrl(`data:audio/mpeg;base64,${data.audio_base64}`);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Voice service unavailable'); }
+    finally { busyRef.current = false; setBusy(false); }
+  }
+  async function toggleRecording() {
+    if (recording) { if (recordingTimer.current) clearTimeout(recordingTimer.current); recorder.current?.stop(); setRecording(false); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('Audio recording is not supported by this browser.'); return; }
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true}); mediaStream.current = stream;
+      const supported = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+      const mediaRecorder = new MediaRecorder(stream, supported ? {mimeType:supported} : undefined);
+      recorder.current = mediaRecorder; chunks.current = [];
+      mediaRecorder.ondataavailable = event => { if (event.data.size) chunks.current.push(event.data); };
+      mediaRecorder.onerror = () => { stream.getTracks().forEach(track => { track.stop(); }); setRecording(false); setError('Microphone recording failed. Please try again.'); };
+      mediaRecorder.onstop = () => { if (recordingTimer.current) clearTimeout(recordingTimer.current); stream.getTracks().forEach(track => { track.stop(); }); mediaStream.current = null; void sendAudio(new Blob(chunks.current, {type:mediaRecorder.mimeType || 'audio/webm'})); };
+      mediaRecorder.start(); setRecording(true);
+      recordingTimer.current = setTimeout(() => { if (mediaRecorder.state !== 'inactive') { mediaRecorder.stop(); setRecording(false); } }, 60000);
+    } catch { mediaStream.current?.getTracks().forEach(track => { track.stop(); }); setRecording(false); setError('Microphone permission was denied or recording is unavailable.'); }
+  }
+  const examples = ['How do I request annual leave?', 'How many leave days do I have left?', 'What should I do if my work laptop is lost?', 'Create a helpdesk ticket because my laptop is overheating.'];
+  return <main className="shell">
+    <header><div className="brand" aria-hidden="true">C<span>•</span></div><div><b>CONNOR</b><small>Conversational Operations Navigator</small></div><aside>DEMO · SYNTHETIC EMPLOYEE E102</aside></header>
+    <section className="hero"><p className="hero-kicker">YOUR INTELLIGENT WORKPLACE COMPANION</p><h1>Workplace help,<br/><em>with clarity.</em></h1><p>Ask about people policies, IT support, or your employee services.</p></section>
+    <section className="examples" aria-label="Example questions">{examples.map(item => <button type="button" key={item} disabled={busy} onClick={() => {setQuestion(item); void ask(item);}}>{item}<span aria-hidden="true">↗</span></button>)}</section>
+    <section className="panel" aria-label="Ask Connor"><label htmlFor="question">Your question</label><textarea id="question" maxLength={2000} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask a workplace question…" onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey) {event.preventDefault(); void ask();}}}/><div className="controls"><button className={`mic ${recording?'recording':''}`} type="button" disabled={busy} aria-pressed={recording} onClick={() => void toggleRecording()}>{recording ? '■ Stop recording' : '◉ Speak'}</button><small>{recording ? 'Recording… maximum 60 seconds; select Stop recording when finished.' : 'Voice is transcribed and follows the same safety checks.'}</small><button type="button" className="submit" disabled={busy || !question.trim() || recording} onClick={() => void ask()}>{busy ? 'Working…' : 'Ask Connor →'}</button></div></section>
+    {error && <div role="alert" className="error">{error}</div>}{busy && <div role="status" className="loading">{recording ? 'Listening…' : 'Checking the right workplace sources…'}</div>}
+    {result && <AnswerCard result={result} audioUrl={audioUrl}/>}
+    <footer><span>CONNOR · WORKPLACE SUPPORT</span><span>Synthetic demonstration · Not employee authentication</span></footer>
+  </main>;
+}

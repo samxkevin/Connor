@@ -68,9 +68,13 @@ def _sections(markdown: str) -> list[tuple[str, str]]:
     if content: result.append((current, content))
     return result
 
-def index_policies(directory: str = "data/policies") -> int:
+def default_policy_directory() -> Path:
+    """Repository policy location, independent of process working directory."""
+    return Path(__file__).resolve().parents[3] / "data" / "policies"
+
+def index_policies(directory: str | Path | None = None) -> int:
     """Atomically add/update changed sources, preserve unchanged vectors, and remove deleted sources."""
-    root = Path(directory)
+    root = Path(directory).expanduser().resolve() if directory is not None else default_policy_directory().resolve()
     files = sorted(root.glob("*.md"))
     if not files: raise ValueError(f"No Markdown policy files found in {root}")
     model_version = settings.embedding_model

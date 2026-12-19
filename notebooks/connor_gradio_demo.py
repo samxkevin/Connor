@@ -5,7 +5,17 @@ from pathlib import Path
 import gradio as gr
 import requests
 
+# In Colab, configure these values under the notebook's Secrets (key icon).
+try:
+    from google.colab import userdata
+    os.environ.setdefault("CONNOR_API_URL", userdata.get("CONNOR_API_URL"))
+    os.environ.setdefault("CONNOR_DEMO_TOKEN", userdata.get("CONNOR_DEMO_TOKEN") or "")
+except (ImportError, Exception):
+    # Local development uses environment variables and needs no Colab package.
+    pass
 API = os.getenv("CONNOR_API_URL", "http://localhost:8000").rstrip("/")
+DEMO_TOKEN = os.getenv("CONNOR_DEMO_TOKEN", "").strip()
+HEADERS = {"Authorization": f"Bearer {DEMO_TOKEN}"} if DEMO_TOKEN else {}
 _audio_cache = tempfile.TemporaryDirectory(prefix="connor-gradio-audio-")
 atexit.register(_audio_cache.cleanup)
 
@@ -20,10 +30,10 @@ def ask(text: str | None, audio_path: str | None):
     try:
         if audio_path:
             with open(audio_path, "rb") as audio_file:
-                response = requests.post(f"{API}/api/voice", files={"file": ("question.wav", audio_file, "audio/wav")}, timeout=(5, 90))
+                response = requests.post(f"{API}/api/voice", headers=HEADERS, files={"file": ("question.wav", audio_file, "audio/wav")}, timeout=(5, 90))
         else:
             if not text or not text.strip(): return "", "Enter a question or record one.", None, ""
-            response = requests.post(f"{API}/api/ask", json={"question": text}, timeout=(5, 90))
+            response = requests.post(f"{API}/api/ask", headers=HEADERS, json={"question": text}, timeout=(5, 90))
         if not response.ok:
             try: message = response.json().get("detail", "Request failed")
             except (ValueError, AttributeError): message = "Request failed"

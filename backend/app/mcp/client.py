@@ -35,3 +35,15 @@ def call_tool(name: str, arguments: dict) -> dict:
                     if isinstance(parsed, dict): return parsed
             raise RuntimeError("MCP tool returned no structured result")
     return asyncio.run(run())
+
+def check_ready() -> bool:
+    """Verify MCP initialization and allowlisted tools using the real protocol."""
+    async def run():
+        async with AsyncExitStack() as stack:
+            http = await stack.enter_async_context(httpx.AsyncClient(timeout=httpx.Timeout(4, connect=2)))
+            read, write, _ = await stack.enter_async_context(streamable_http_client(settings.mcp_url, http_client=http))
+            session = await stack.enter_async_context(ClientSession(read, write))
+            await session.initialize()
+            tools = await session.list_tools()
+            return ALLOWED_TOOLS.issubset({tool.name for tool in tools.tools})
+    return asyncio.run(run())
