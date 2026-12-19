@@ -48,7 +48,7 @@ jobs:
         run: ../.venv/bin/python -m compileall -q app tests
       - name: Run offline behavior, API and actual MCP protocol tests
         working-directory: backend
-        run: ../.venv/bin/pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py
+        run: ../.venv/bin/pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py tests/test_local_llm.py tests/test_voice_local.py tests/test_runtime_manager.py tests/test_notebook_contract.py
       - name: MCP tools against PostgreSQL (actual protocol and persistence)
         id: mcp_db
         continue-on-error: true
