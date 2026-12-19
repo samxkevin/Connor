@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import atexit
 import base64
-import os
 import tempfile
 import uuid
 from pathlib import Path
@@ -11,9 +10,15 @@ from pathlib import Path
 import gradio as gr
 import requests
 
-API = os.getenv("CONNOR_API_URL", "http://127.0.0.1:8000").rstrip("/")
-DEMO_TOKEN = os.getenv("CONNOR_DEMO_TOKEN", "").strip()
+API = "http://127.0.0.1:8000"
+DEMO_TOKEN = ""
 HEADERS = {"Authorization": f"Bearer {DEMO_TOKEN}"} if DEMO_TOKEN else {}
+MIME_TYPES = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".webm": "audio/webm",
+    ".mp4": "audio/mp4",
+}
 _audio_cache = tempfile.TemporaryDirectory(prefix="connor-local-audio-")
 atexit.register(_audio_cache.cleanup)
 
@@ -30,18 +35,25 @@ def _decode_audio(encoded: str | None) -> str | None:
 def ask(text: str | None, audio_path: str | None):
     try:
         if audio_path:
-            with open(audio_path, "rb") as audio_file:
+            path = Path(audio_path)
+            mime = MIME_TYPES.get(path.suffix.lower())
+            if mime is None:
+                return "", "The microphone returned an unsupported audio format.", None, ""
+            with path.open("rb") as audio_file:
                 response = requests.post(
-                    f"{API}/api/voice", headers=HEADERS,
-                    files={"file": (Path(audio_path).name, audio_file, "audio/wav")},
+                    f"{API}/api/voice",
+                    headers=HEADERS,
+                    files={"file": (path.name, audio_file, mime)},
                     timeout=(5, 240),
                 )
         else:
             if not text or not text.strip():
                 return "", "Enter a question or record one.", None, ""
             response = requests.post(
-                f"{API}/api/ask", headers=HEADERS,
-                json={"question": text}, timeout=(5, 180),
+                f"{API}/api/ask",
+                headers=HEADERS,
+                json={"question": text},
+                timeout=(5, 240),
             )
         if not response.ok:
             try:

@@ -11,4 +11,7 @@ backend/*.egg-info/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.local-runtime/
+.local-validation/
+connor-workspace/
 .DS_Store
