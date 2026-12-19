@@ -101,7 +101,7 @@ jobs:
         if: always()
         run: |
           set +e
-          .venv/bin/python -m pip install --upgrade pip pip-audit
+          .venv/bin/python -m pip install --upgrade pip setuptools wheel pip-audit
           install_status=$?
           .venv/bin/pip-audit --skip-editable 2>&1 | tee /tmp/connor-pip-audit.log
           audit_status=${PIPESTATUS[0]}
