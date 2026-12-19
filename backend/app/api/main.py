@@ -93,44 +93,44 @@ def readiness():
 def health():
     return liveness()
 
-@app.post("/api/ask", response_model=AskResponse)
-def ask(body: AskRequest):
-    # Fixed demo context: ignores all client employee IDs. Production requires real auth and claim binding.
+def _answer_question(body: AskRequest) -> AskResponse:
     if not settings.demo_employee_id or settings.demo_employee_id != "E102":
         raise HTTPException(status_code=503, detail="Demo employee context is not configured")
+    result = _graph().invoke({"question": body.question})
+    return AskResponse(
+        answer=redact_pii(str(result.get("answer", ""))),
+        citations=result.get("citations", []),
+        route=str(result.get("route", "unknown")),
+        refusal=bool(result.get("refusal", False)),
+        tools=result.get("tools", []),
+    )
+
+
+@app.post("/api/ask", response_model=AskResponse)
+def ask(body: AskRequest):
     try:
-        result = _graph().invoke({"question": body.question})
-        return AskResponse(
-            answer=redact_pii(str(result.get("answer", ""))),
-            citations=result.get("citations", []), route=str(result.get("route", "unknown")),
-            refusal=bool(result.get("refusal", False)), tools=result.get("tools", []),
-        )
+        return _answer_question(body)
+    except HTTPException:
+        raise
     except Exception:
-        # Do not put vendor/database errors, prompts, or request values in public responses.
         raise HTTPException(status_code=503, detail="The helpdesk service is temporarily unavailable") from None
 
 
 def _transcribe_and_speak(audio: bytes, media_type: str, question_filename: str):
-    """Blocking provider call runs in a worker thread; only redacted answer text reaches TTS."""
-    from openai import OpenAI
-    client = OpenAI(api_key=settings.openai_api_key, timeout=45, max_retries=0)
-    transcript = client.audio.transcriptions.create(
-        model="whisper-1", file=(question_filename, audio, media_type),
-    ).text
+    """Run local STT, the same guarded LangGraph workflow, then local TTS on redacted text."""
+    from app.voice.local import transcribe_audio, synthesize_wav
+
+    transcript = transcribe_audio(audio)
     if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 2000:
-        raise ValueError("Invalid or oversized transcription")
-    # Use the exact same graph and validation path as text; never route voice around the policy service.
-    result = ask(AskRequest(question=transcript))
+        raise ValueError("Speech recognition returned an invalid transcript")
+    result = _answer_question(AskRequest(question=transcript))
     safe_answer = redact_pii(result.answer)
-    speech = client.audio.speech.create(
-        model="tts-1", voice="alloy", input=safe_answer[:1500], response_format="mp3",
-    )
-    return transcript, result, speech.content
+    speech = synthesize_wav(safe_answer)
+    return transcript, result, speech
+
 
 @app.post("/api/voice")
 async def voice(file: UploadFile = File(...)):
-    if not settings.openai_api_key:
-        raise HTTPException(status_code=503, detail="Voice services require backend OpenAI configuration")
     media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
     if media_type not in ALLOWED_AUDIO_TYPES:
         await file.close()
@@ -150,15 +150,20 @@ async def voice(file: UploadFile = File(...)):
             _transcribe_and_speak, b"".join(chunks), media_type, "question" + suffix,
         )
         return JSONResponse({
-            **result.model_dump(), "answer": redact_pii(result.answer),
+            **result.model_dump(),
+            "answer": redact_pii(result.answer),
             "transcript": redact_pii(transcript),
             "audio_base64": base64.b64encode(audio_bytes).decode("ascii"),
+            "audio_mime_type": "audio/wav",
         })
     except HTTPException:
         raise
-    except ValueError:
-        raise HTTPException(status_code=422, detail="Speech could not be transcribed as a valid question") from None
+    except ValueError as exc:
+        message = str(exc)
+        if "duration limit" in message or "too short" in message or "silent" in message:
+            raise HTTPException(status_code=422, detail=message) from None
+        raise HTTPException(status_code=422, detail="Audio could not be transcribed as a valid question") from None
     except Exception:
-        raise HTTPException(status_code=502, detail="Speech service failed; please try again") from None
+        raise HTTPException(status_code=502, detail="Local speech processing failed; check installed models and runtime resources") from None
     finally:
         await file.close()
