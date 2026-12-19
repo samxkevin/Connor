@@ -4,9 +4,9 @@
 
 ## Environment facts for this workspace
 
-- Working source is a clean clone of PR #1 branch `arena/f2b945b9-connor`, initially at `56c813c7bcd36c2d7c1404685ac06d6b137c5bf1`; original `/home/user/Connor` was preserved.
+- Acceptance baseline is PR #1 branch `arena/f2b945b9-connor` at Phase 4 reference commit `8b407e919b0d008b14ed189b32a8f28cae10e677`; original `/home/user/Connor` was preserved.
 - Current execution environment has no `docker` or `psql` binary, no project `.env`, no `DATABASE_URL` / provider keys exported, and no human-recorded audio sample. No microphone/browser interface or provider-spend opt-in is available to this agent.
-- CI run `50474935037` for SHA `56c813c` did actual PostgreSQL + pgvector service tests and actual separate MCP protocol/DB tool calls, but its vector integration substitutes deterministic test embeddings. The Compose readiness test created an empty schema. It did **not** run the configured sentence-transformers model, Claude, Whisper or TTS.
+- Latest CI run `50483490194` for SHA `8b407e9` passed all jobs. It exercised actual PostgreSQL + pgvector service tests and actual separate MCP protocol/DB tool calls, but the vector integration substitutes deterministic test embeddings. The Compose readiness test created an empty schema. It did **not** run the configured sentence-transformers model, Claude, Whisper or TTS.
 - Unit tests use deterministic fakes/mocks. They must not be described as live provider answers.
 
 ## Acceptance rehearsal outcomes (at this revision)
@@ -14,7 +14,7 @@
 | Requirement | Test/evidence available now | Result | Environment / fidelity | To complete live demonstration |
 |---|---|---|---|---|
 | A. RAG annual-leave answer and source citations | Unit workflow citation/grounding tests pass in Phase 3; no actual model-indexed DB run yet. `backend/scripts/runtime_rag_smoke.py` now checks real indexing, vector dimensions, retrieval, Claude, citations and unsupported refusal. | **NOT VERIFIED live** | Existing tests: deterministic collaborators. CI pgvector integration: real PostgreSQL but deterministic test embeddings. | Provide reachable PG16+pgvector `DATABASE_URL`, install `[rag]` dependencies with model download access, configure backend `ANTHROPIC_API_KEY`, explicitly opt into cost, run script; confirm and record actual answer/citation. |
-| B. MCP E102 balance from PostgreSQL | CI run at `56c813c` passed separate MCP/Postgres tool/persistence and API-through-MCP tests. | **PASS in CI only** | Actual PostgreSQL and independent MCP process; synthetic seed row; not local/browser demo. | On deployed/private stack, ask through UI/API, record `MCP` route and actual response. |
+| B. MCP E102 balance from PostgreSQL | CI run `50483490194` at `8b407e9` passed separate MCP/Postgres tool/persistence and API-through-MCP tests. | **PASS in CI only** | Actual PostgreSQL and independent MCP process; synthetic seed row; not local/browser demo. | On a locally running stack, ask through UI/API, record `MCP` route and actual response. |
 | C. Prompt-injection refusal | Workflow unit tests cover direct/obfuscated injection; not tried in an actual public UI. | **PASS in tests; LIVE pending** | Deterministic guardrail, not LLM/provider. No immunity claim. | Enter/spoken injection in live demo and record refusal. |
 | D. PII redaction | Unit tests verify text redaction; voice test asserts mocked TTS gets redacted text. | **PASS in mock/unit tests; LIVE pending** | No real audio/provider exchange. | Use only synthetic PII; inspect response and confirm TTS output is redacted before speech. |
 | E. Out-of-scope refusal | Unit API/workflow tests cover an out-of-scope prompt. | **PASS in tests; LIVE pending** | Deterministic route, not live product journey. | Enter an unrelated question through browser/Gradio and capture refusal. |

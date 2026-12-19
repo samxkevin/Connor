@@ -6,6 +6,17 @@ CONNOR is an integrated HR/IT helpdesk engineering demo. A FastAPI service hosts
 
 > **Demo / synthetic data only.** The backend uses one fixed employee identity, E102. This is not production authentication or an authorization system for real employee data. Do not deploy the public demo with real HR records.
 
+## Current project status — Phase 4 preparation (2026-12-18)
+
+- **Phase 4 implementation/verification reference commit:** [`8b407e919b0d008b14ed189b32a8f28cae10e677`](https://github.com/samxkevin/Connor/commit/8b407e919b0d008b14ed189b32a8f28cae10e677)
+- **Existing PR:** [#1 — open, not merged](https://github.com/samxkevin/Connor/pull/1)
+- **Latest successful CI:** [run `50483490194`](https://github.com/samxkevin/Connor/actions/runs/50483490194) passed backend, frontend and Compose jobs for that exact commit.
+- **Local tests:** backend **45 passed, 3 PostgreSQL tests skipped**; frontend **7 passed**; lint, strict typecheck, production build and `npm audit` (0 vulnerabilities) passed. Mocked provider-path tests are included in the unit suite; they do not call Anthropic or OpenAI.
+- **Real-service CI:** PostgreSQL/pgvector and an independent MCP process/tool integration passed. Docker images built and the Compose API→MCP→PostgreSQL smoke request passed. The PostgreSQL vector integration uses deterministic test embeddings; Compose smoke uses an empty readiness schema.
+- **Not verified:** real sentence-transformer model download/inference, six-policy model-backed indexing and runtime similarity retrieval; live Claude, Whisper or TTS calls; actual microphone-to-playback exchange; live browser/Colab journey; public deployment. No production authentication or production readiness is claimed.
+
+Evidence categories are deliberately separate: deterministic unit tests; mocked provider collaborators; CI PostgreSQL/MCP integration; CI Docker/Compose startup/request; real embedding-model runtime (not yet run); live LLM/voice providers (not yet run); and actual deployment (not performed). See [`docs/phase4-acceptance-checklist.md`](docs/phase4-acceptance-checklist.md) for exact acceptance outcomes and operator steps. PR #1 remains open and unmerged; the older verification history below is retained for context.
+
 ## Repository status and validation
 
 The CONNOR implementation is proposed, not merged, in [PR #1](https://github.com/samxkevin/Connor/pull/1). Review the PR head and its latest checks for the current revision; a green check applies only to the exact commit shown by GitHub Actions. No deployment or merge is implied.
