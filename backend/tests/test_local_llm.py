@@ -46,6 +46,35 @@ def test_detect_hardware_uses_free_vram_when_available():
     assert profile.vram_gb == 4.0
 
 
+def test_cpu_model_selection_uses_available_not_total_ram():
+    import pytest
+
+    with pytest.raises(MemoryError, match="available system RAM"):
+        choose_model(HardwareProfile(False, None, 0.0, 4.0))
+    with pytest.raises(MemoryError, match="available system RAM"):
+        choose_model(HardwareProfile(False, None, 0.0, 0.0), "local/custom-model")
+
+
+def test_detect_hardware_records_available_system_ram(monkeypatch):
+    import importlib
+
+    class FakeCuda:
+        @staticmethod
+        def is_available(): return False
+
+    fake_torch = type("FakeTorch", (), {"cuda": FakeCuda})()
+    fake_psutil = type("FakePsutil", (), {
+        "virtual_memory": staticmethod(lambda: type("Memory", (), {"total": 64 * 1024**3, "available": 3 * 1024**3})())
+    })()
+    original = importlib.import_module
+    def fake_import(name, *args, **kwargs):
+        if name == "torch": return fake_torch
+        if name == "psutil": return fake_psutil
+        return original(name, *args, **kwargs)
+    monkeypatch.setattr(importlib, "import_module", fake_import)
+    assert detect_hardware().ram_gb == 3.0
+
+
 def test_load_failure_is_explicit(monkeypatch):
     provider = LocalLLMProvider(hardware=HardwareProfile(False, None, 0.0, 8.0))
     import importlib

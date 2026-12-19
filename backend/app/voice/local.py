@@ -9,6 +9,10 @@ import numpy as np
 from app.config import settings
 
 
+class _AudioValidationError(ValueError):
+    """Expected user-facing audio validation failure, distinct from decoder ValueErrors."""
+
+
 def _cuda_available() -> bool:
     try:
         return bool(importlib.import_module("torch").cuda.is_available())
@@ -74,26 +78,26 @@ def decode_audio(audio: bytes) -> np.ndarray:
         chunks: list[np.ndarray] = []
         with av.open(BytesIO(audio)) as container:
             if not container.streams.audio:
-                raise ValueError("No audio stream was found")
+                raise _AudioValidationError("No audio stream was found")
             for frame in container.decode(audio=0):
                 for converted in resampler.resample(frame):
                     chunks.append(converted.to_ndarray().reshape(-1).astype(np.float32))
             for converted in resampler.resample(None):
                 chunks.append(converted.to_ndarray().reshape(-1).astype(np.float32))
         if not chunks:
-            raise ValueError("Audio contains no decodable samples")
+            raise _AudioValidationError("Audio contains no decodable samples")
         samples = np.concatenate(chunks)
         if not np.isfinite(samples).all():
-            raise ValueError("Audio contains non-finite samples")
+            raise _AudioValidationError("Audio contains non-finite samples")
         duration = len(samples) / 16000
         if duration < 0.25:
-            raise ValueError("Audio is too short to transcribe")
+            raise _AudioValidationError("Audio is too short to transcribe")
         if duration > settings.voice_max_seconds:
-            raise ValueError(f"Audio exceeds the {settings.voice_max_seconds}-second duration limit")
+            raise _AudioValidationError(f"Audio exceeds the {settings.voice_max_seconds}-second duration limit")
         if float(np.max(np.abs(samples))) < 1e-5:
-            raise ValueError("Audio is silent")
+            raise _AudioValidationError("Audio is silent")
         return samples
-    except ValueError:
+    except _AudioValidationError:
         raise
     except Exception as exc:
         raise ValueError("Audio could not be decoded. Upload a valid WAV, MP3, WebM or MP4 recording.") from exc

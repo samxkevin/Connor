@@ -48,10 +48,10 @@ def detect_hardware(torch_module: Any | None = None) -> HardwareProfile:
     ram = 0.0
     try:
         psutil = importlib.import_module("psutil")
-        ram = float(psutil.virtual_memory().total) / (1024 ** 3)
+        ram = float(psutil.virtual_memory().available) / (1024 ** 3)
     except Exception:
         try:
-            ram = float(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) / (1024 ** 3)
+            ram = float(os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")) / (1024 ** 3)
         except (ValueError, OSError, AttributeError):
             pass
     return HardwareProfile(cuda, gpu_name, vram, ram)
@@ -60,6 +60,11 @@ def detect_hardware(torch_module: Any | None = None) -> HardwareProfile:
 def choose_model(profile: HardwareProfile, requested: str = "") -> ModelProfile:
     if requested.strip():
         device = "cuda" if profile.cuda_available and profile.vram_gb >= 3 else "cpu"
+        if device == "cpu" and (not profile.ram_gb or profile.ram_gb < 6):
+            raise MemoryError(
+                f"Only {profile.ram_gb:.1f} GB available system RAM was detected and there is insufficient VRAM. "
+                "Use a runtime with at least 6 GB available RAM or 3 GB available VRAM."
+            )
         return ModelProfile(
             requested.strip(),
             device == "cuda",
@@ -70,10 +75,10 @@ def choose_model(profile: HardwareProfile, requested: str = "") -> ModelProfile:
         return ModelProfile("Qwen/Qwen2.5-1.5B-Instruct", True, "cuda", 1.2)
     if profile.cuda_available and profile.vram_gb >= 3:
         return ModelProfile("Qwen/Qwen2.5-0.5B-Instruct", True, "cuda", 0.5)
-    if profile.ram_gb and profile.ram_gb < 6:
+    if not profile.ram_gb or profile.ram_gb < 6:
         raise MemoryError(
-            f"Detected only {profile.ram_gb:.1f} GB system RAM and insufficient VRAM. "
-            "Use a runtime with at least 6 GB RAM or 3 GB available VRAM."
+            f"Detected only {profile.ram_gb:.1f} GB available system RAM and insufficient VRAM. "
+            "Use a runtime with at least 6 GB available RAM or 3 GB available VRAM."
         )
     return ModelProfile("Qwen/Qwen2.5-0.5B-Instruct", False, "cpu", 1.0)
 
