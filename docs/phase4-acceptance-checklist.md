@@ -6,7 +6,7 @@
 
 - Acceptance baseline is PR #1 branch `arena/f2b945b9-connor` at Phase 4 reference commit `8b407e919b0d008b14ed189b32a8f28cae10e677`; original `/home/user/Connor` was preserved.
 - Current execution environment has no `docker` or `psql` binary, no project `.env`, no `DATABASE_URL` / provider keys exported, and no human-recorded audio sample. No microphone/browser interface or provider-spend opt-in is available to this agent.
-- Latest CI run `50483490194` for SHA `8b407e9` passed all jobs. It exercised actual PostgreSQL + pgvector service tests and actual separate MCP protocol/DB tool calls, but the vector integration substitutes deterministic test embeddings. The Compose readiness test created an empty schema. It did **not** run the configured sentence-transformers model, Claude, Whisper or TTS.
+- CI run `50483490194` for reference SHA `8b407e9` passed all jobs. It exercised actual PostgreSQL + pgvector service tests and actual separate MCP protocol/DB tool calls, but the vector integration substitutes deterministic test embeddings. The Compose readiness test created an empty schema. It did **not** run the configured sentence-transformers model, Claude, Whisper or TTS.
 - Unit tests use deterministic fakes/mocks. They must not be described as live provider answers.
 
 ## Acceptance rehearsal outcomes (at this revision)
