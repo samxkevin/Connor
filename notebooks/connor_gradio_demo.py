@@ -1,76 +1,96 @@
-"""Gradio is a thin client: all policy decisions and tools remain in the shared FastAPI agent."""
+"""Local Gradio interface for the notebook-managed FastAPI service."""
 from __future__ import annotations
-import atexit, base64, os, tempfile, uuid
+
+import atexit
+import base64
+import os
+import tempfile
+import uuid
 from pathlib import Path
+
 import gradio as gr
 import requests
 
-# In Colab, require the backend URL in notebook Secrets rather than silently
-# sending reviewer requests to the notebook VM's localhost.
-try:
-    from google.colab import userdata
-except ImportError:
-    userdata = None
-if userdata is not None:
-    api_url = os.getenv("CONNOR_API_URL") or userdata.get("CONNOR_API_URL")
-    if not api_url:
-        raise RuntimeError("Set CONNOR_API_URL in Colab Secrets to the FastAPI service's HTTPS origin")
-    os.environ["CONNOR_API_URL"] = api_url
-    try:
-        os.environ["CONNOR_DEMO_TOKEN"] = userdata.get("CONNOR_DEMO_TOKEN") or ""
-    except Exception:
-        os.environ.setdefault("CONNOR_DEMO_TOKEN", "")
-API = os.getenv("CONNOR_API_URL", "http://localhost:8000").rstrip("/")
+API = os.getenv("CONNOR_API_URL", "http://127.0.0.1:8000").rstrip("/")
 DEMO_TOKEN = os.getenv("CONNOR_DEMO_TOKEN", "").strip()
 HEADERS = {"Authorization": f"Bearer {DEMO_TOKEN}"} if DEMO_TOKEN else {}
-_audio_cache = tempfile.TemporaryDirectory(prefix="connor-gradio-audio-")
+_audio_cache = tempfile.TemporaryDirectory(prefix="connor-local-audio-")
 atexit.register(_audio_cache.cleanup)
 
+
 def _decode_audio(encoded: str | None) -> str | None:
-    if not encoded: return None
+    if not encoded:
+        return None
     payload = base64.b64decode(encoded, validate=True)
-    destination = Path(_audio_cache.name) / f"answer-{uuid.uuid4().hex}.mp3"
+    destination = Path(_audio_cache.name) / f"answer-{uuid.uuid4().hex}.wav"
     destination.write_bytes(payload)
     return str(destination)
+
 
 def ask(text: str | None, audio_path: str | None):
     try:
         if audio_path:
             with open(audio_path, "rb") as audio_file:
-                response = requests.post(f"{API}/api/voice", headers=HEADERS, files={"file": ("question.wav", audio_file, "audio/wav")}, timeout=(5, 90))
+                response = requests.post(
+                    f"{API}/api/voice", headers=HEADERS,
+                    files={"file": (Path(audio_path).name, audio_file, "audio/wav")},
+                    timeout=(5, 240),
+                )
         else:
-            if not text or not text.strip(): return "", "Enter a question or record one.", None, ""
-            response = requests.post(f"{API}/api/ask", headers=HEADERS, json={"question": text}, timeout=(5, 90))
+            if not text or not text.strip():
+                return "", "Enter a question or record one.", None, ""
+            response = requests.post(
+                f"{API}/api/ask", headers=HEADERS,
+                json={"question": text}, timeout=(5, 180),
+            )
         if not response.ok:
-            try: message = response.json().get("detail", "Request failed")
-            except (ValueError, AttributeError): message = "Request failed"
+            try:
+                message = response.json().get("detail", "Request failed")
+            except (ValueError, AttributeError):
+                message = "Request failed"
             return text or "", str(message), None, ""
         result = response.json()
         if not isinstance(result, dict) or not isinstance(result.get("answer"), str):
-            return text or "", "The backend returned an invalid response.", None, ""
+            return text or "", "The local service returned an invalid response.", None, ""
         transcript = result.get("transcript", text or "")
         audio_out = _decode_audio(result.get("audio_base64"))
-        details = f"route={result.get('route')} · citations={result.get('citations', [])} · tools={result.get('tools', [])}"
+        citations = result.get("citations", [])
+        ticket = next((part for part in result["answer"].split() if part.startswith("CON-")), "")
+        details = (
+            f"route={result.get('route')} | refusal={result.get('refusal')} | "
+            f"tools={result.get('tools', [])} | ticket={ticket or 'none'} | citations={citations}"
+        )
         return transcript, result["answer"], audio_out, details
     except requests.RequestException:
-        return text or "", "Could not reach the CONNOR backend. Check CONNOR_API_URL and network access.", None, ""
+        return text or "", "Could not reach the local FastAPI process. Re-run the notebook startup section.", None, ""
     except (ValueError, OSError):
-        return text or "", "The backend returned invalid voice audio.", None, ""
+        return text or "", "The local service returned invalid voice audio.", None, ""
+
 
 with gr.Blocks(title="CONNOR Helpdesk") as demo:
-    gr.Markdown("# CONNOR · Your intelligent workplace companion\nThis interface calls the same FastAPI graph, database, MCP server, and guardrails as the web client.")
-    audio = gr.Audio(sources=["microphone"], type="filepath", label="Ask by voice")
-    question = gr.Textbox(label="Or ask by text", placeholder="How do I request annual leave?")
-    submit = gr.Button("Ask Connor")
-    transcript = gr.Textbox(label="Transcription")
-    answer = gr.Markdown(label="Answer")
-    speech = gr.Audio(label="Spoken answer")
-    details = gr.Textbox(label="Execution details")
+    gr.Markdown(
+        "# CONNOR · Local HR/IT helpdesk demonstration\n"
+        "Text and microphone questions use the same guarded LangGraph workflow, local policy index, "
+        "independent MCP process and PostgreSQL database."
+    )
+    with gr.Row():
+        question = gr.Textbox(label="Ask by text", placeholder="How do I request annual leave?")
+        audio = gr.Audio(sources=["microphone"], type="filepath", label="Ask by microphone")
+    submit = gr.Button("Ask CONNOR")
+    transcript = gr.Textbox(label="Recognized question")
+    answer = gr.Markdown(label="Guarded answer")
+    speech = gr.Audio(label="Local spoken answer", type="filepath")
+    details = gr.Textbox(label="Route, citations, tools and generated identifiers")
     submit.click(ask, [question, audio], [transcript, answer, speech, details])
     gr.Examples(
-        ["How do I request annual leave?", "How many leave days does E102 have left?", "What should I do if my laptop is lost?"],
+        [
+            "How do I request annual leave?",
+            "How many leave days does E102 have left?",
+            "Create a helpdesk ticket for my demo laptop keyboard issue.",
+        ],
         inputs=question,
     )
 
+
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", share=True)
+    demo.launch(server_name="127.0.0.1", share=False)
