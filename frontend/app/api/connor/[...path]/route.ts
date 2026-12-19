@@ -1,7 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
-const MAX_VOICE_REQUEST_BYTES = 21 * 1024 * 1024;
+// Allows sequential Whisper → policy/Claude → TTS calls while remaining below Vercel Hobby's 300s cap.
+export const maxDuration = 180;
+// Vercel's default function request-body limit is 4.5 MB. Leave headroom for multipart boundaries.
+const MAX_VOICE_REQUEST_BYTES = 4 * 1024 * 1024;
 
 async function forward(request: NextRequest, context: {params: Promise<{path: string[]}>}) {
   const {path} = await context.params;

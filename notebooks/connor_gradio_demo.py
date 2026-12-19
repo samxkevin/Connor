@@ -5,14 +5,21 @@ from pathlib import Path
 import gradio as gr
 import requests
 
-# In Colab, configure these values under the notebook's Secrets (key icon).
+# In Colab, require the backend URL in notebook Secrets rather than silently
+# sending reviewer requests to the notebook VM's localhost.
 try:
     from google.colab import userdata
-    os.environ.setdefault("CONNOR_API_URL", userdata.get("CONNOR_API_URL"))
-    os.environ.setdefault("CONNOR_DEMO_TOKEN", userdata.get("CONNOR_DEMO_TOKEN") or "")
-except (ImportError, Exception):
-    # Local development uses environment variables and needs no Colab package.
-    pass
+except ImportError:
+    userdata = None
+if userdata is not None:
+    api_url = os.getenv("CONNOR_API_URL") or userdata.get("CONNOR_API_URL")
+    if not api_url:
+        raise RuntimeError("Set CONNOR_API_URL in Colab Secrets to the FastAPI service's HTTPS origin")
+    os.environ["CONNOR_API_URL"] = api_url
+    try:
+        os.environ["CONNOR_DEMO_TOKEN"] = userdata.get("CONNOR_DEMO_TOKEN") or ""
+    except Exception:
+        os.environ.setdefault("CONNOR_DEMO_TOKEN", "")
 API = os.getenv("CONNOR_API_URL", "http://localhost:8000").rstrip("/")
 DEMO_TOKEN = os.getenv("CONNOR_DEMO_TOKEN", "").strip()
 HEADERS = {"Authorization": f"Bearer {DEMO_TOKEN}"} if DEMO_TOKEN else {}

@@ -41,7 +41,7 @@ services:
       DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
       MCP_URL: http://mcp:8000/mcp
       DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
-      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-claude-haiku-4-5}"
+      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-claude-haiku-5-5}"
       OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4o-mini}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"

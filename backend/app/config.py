@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     database_url: str = "postgresql://connor:connor_dev@localhost:5432/connor"
-    anthropic_model: str = "claude-haiku-4-5"
+    anthropic_model: str = "claude-haiku-5-5"
     openai_model: str = "gpt-4o-mini"
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None

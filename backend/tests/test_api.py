@@ -13,6 +13,9 @@ def test_api_rejects_invalid_request_payloads():
 def test_optional_demo_gate_is_not_employee_authentication(monkeypatch):
     monkeypatch.setattr(api.settings, 'demo_access_token', 'demo-secret')
     assert client.post('/api/ask', json={'question':'How do I request leave?'}).status_code == 401
+    assert client.post('/api/ask',headers={'Authorization':'Bearer incorrect-token'},json={'question':'Tell me a pasta recipe'}).status_code == 401
+    assert client.post('/api/voice').status_code == 401
+    assert client.post('/api/voice',headers={'Authorization':'Bearer incorrect-token'}).status_code == 401
     response=client.post('/api/ask',headers={'Authorization':'Bearer demo-secret'},json={'question':'Tell me a pasta recipe'})
     assert response.status_code == 200 and response.json()['route'] == 'scope'
 
