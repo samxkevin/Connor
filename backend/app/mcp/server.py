@@ -11,7 +11,7 @@ _default_allowed_hosts = ["mcp:8000", "localhost:8000", "127.0.0.1:8000", "127.0
 _allowed_hosts = sorted(set(_default_allowed_hosts + [host.strip() for host in os.getenv("MCP_ALLOWED_HOSTS", "").split(",") if host.strip()]))
 mcp = FastMCP(
     "Connor employee services", json_response=True,
-    host="0.0.0.0", port=int(os.getenv("MCP_PORT", "8000")),
+    host=os.getenv("MCP_HOST", "127.0.0.1"), port=int(os.getenv("MCP_PORT", "8001")),
     transport_security=TransportSecuritySettings(
         allowed_hosts=_allowed_hosts,
         allowed_origins=[],
