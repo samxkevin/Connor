@@ -35,6 +35,18 @@ def test_environment_binds_services_to_loopback(tmp_path):
     assert env["MCP_URL"] == "http://127.0.0.1:8001/mcp"
 
 
+def test_runtime_uses_configured_local_ports_and_rejects_invalid_ports(tmp_path, monkeypatch):
+    monkeypatch.setenv("MCP_PORT", "8123")
+    monkeypatch.setenv("API_PORT", "8124")
+    manager = LocalRuntime(tmp_path)
+    assert manager._environment()["MCP_URL"] == "http://127.0.0.1:8123/mcp"
+    assert manager._environment()["MCP_HOST"] == "127.0.0.1"
+    monkeypatch.setenv("MCP_PORT", "70000")
+    import pytest
+    with pytest.raises(ValueError, match="MCP_PORT"):
+        manager.start_mcp()
+
+
 def test_start_is_idempotent_when_health_check_passes(tmp_path):
     created = []
 

@@ -25,11 +25,18 @@ class LocalRuntime:
         if env.get("PYTHONPATH"):
             extra_paths.append(env["PYTHONPATH"])
         env["PYTHONPATH"] = os.pathsep.join(extra_paths)
-        env.setdefault("MCP_URL", "http://127.0.0.1:8001/mcp")
-        env.setdefault("MCP_HOST", "127.0.0.1")
-        env.setdefault("MCP_PORT", "8001")
+        mcp_port = env.get("MCP_PORT", "8001")
+        # Notebook-managed services are always loopback-only, even if the parent
+        # environment contains a non-local MCP endpoint.
+        env["MCP_HOST"] = "127.0.0.1"
+        env["MCP_PORT"] = mcp_port
+        env["MCP_URL"] = f"http://127.0.0.1:{mcp_port}/mcp"
         if overrides:
             env.update({key: str(value) for key, value in overrides.items()})
+        # Enforce loopback even when callers or inherited environment provide a
+        # remote host/URL; only the port is configurable for local sessions.
+        env["MCP_HOST"] = "127.0.0.1"
+        env["MCP_URL"] = f"http://127.0.0.1:{env.get('MCP_PORT', '8001')}/mcp"
         return env
 
     @staticmethod
@@ -88,7 +95,10 @@ class LocalRuntime:
 
     def start_mcp(self, timeout: float = 90):
         """Start a separate MCP process; readiness checks actual protocol tool discovery."""
-        env = self._environment({"MCP_HOST": "127.0.0.1", "MCP_PORT": "8001"})
+        port = int(os.getenv("MCP_PORT", "8001"))
+        if not 1 <= port <= 65535:
+            raise ValueError("MCP_PORT must be between 1 and 65535")
+        env = self._environment({"MCP_HOST": "127.0.0.1", "MCP_PORT": str(port)})
         check = [
             sys.executable,
             "-c",
@@ -96,7 +106,7 @@ class LocalRuntime:
         ]
 
         def ready():
-            if not self._port_open(8001):
+            if not self._port_open(port):
                 return False
             try:
                 return subprocess.run(
@@ -120,10 +130,14 @@ class LocalRuntime:
 
     def start_api(self, timeout: float = 120):
         """Start FastAPI after MCP; readiness checks PostgreSQL and MCP."""
+        mcp_port = int(os.getenv("MCP_PORT", "8001"))
+        api_port = int(os.getenv("API_PORT", "8000"))
+        if not 1 <= api_port <= 65535:
+            raise ValueError("API_PORT must be between 1 and 65535")
         env = self._environment({
-            "MCP_URL": "http://127.0.0.1:8001/mcp",
+            "MCP_URL": f"http://127.0.0.1:{mcp_port}/mcp",
             "MCP_HOST": "127.0.0.1",
-            "MCP_PORT": "8001",
+            "MCP_PORT": str(mcp_port),
             "DEMO_EMPLOYEE_ID": "E102",
             "MCP_DEMO_EMPLOYEE_ID": "E102",
             "DATABASE_URL": os.getenv(
@@ -132,8 +146,8 @@ class LocalRuntime:
         })
         return self._start(
             "api",
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
-            lambda: self._http_ready("http://127.0.0.1:8000/health/ready"),
+            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(api_port)],
+            lambda: self._http_ready(f"http://127.0.0.1:{api_port}/health/ready"),
             timeout,
             env,
         )
