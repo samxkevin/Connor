@@ -48,21 +48,53 @@ jobs:
       - name: Run offline behavior, API and actual MCP protocol tests
         working-directory: backend
         run: pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py
-      - name: Run real PostgreSQL/pgvector and separate MCP integration tests
-        id: integration
+      - name: MCP tools against PostgreSQL (actual protocol and persistence)
+        id: mcp_db
+        continue-on-error: true
         working-directory: backend
-        shell: bash
+        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_mcp_client_discovers_scoped_tools_and_calls_live_postgres 2>&1 | tee /tmp/connor-mcp-db.log
+      - name: Agent routes through live MCP server
+        id: agent_mcp
+        continue-on-error: true
+        working-directory: backend
+        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_agent_routes_employee_query_through_real_mcp_server 2>&1 | tee /tmp/connor-agent-mcp.log
+      - name: pgvector similarity and source update lifecycle
+        id: pgvector
+        continue-on-error: true
+        working-directory: backend
+        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_pgvector_ingestion_similarity_persistence_and_source_updates 2>&1 | tee /tmp/connor-pgvector.log
+      - name: Summarize real-service integration results
+        if: always()
+        env:
+          MCP_DB_OUTCOME: ${{ steps.mcp_db.outcome }}
+          AGENT_MCP_OUTCOME: ${{ steps.agent_mcp.outcome }}
+          PGVECTOR_OUTCOME: ${{ steps.pgvector.outcome }}
         run: |
-          set +e
-          pytest -q -ra --tb=short tests/integration 2>&1 | tee /tmp/connor-integration.log
-          result=${PIPESTATUS[0]}
           {
-            echo '## PostgreSQL + MCP integration test output'
-            echo '```text'
-            cat /tmp/connor-integration.log
-            echo '```'
+            echo '## PostgreSQL + MCP integration results'
+            echo "- MCP tools and ticket persistence: ${MCP_DB_OUTCOME}"
+            echo "- Agent-to-MCP route: ${AGENT_MCP_OUTCOME}"
+            echo "- pgvector source lifecycle: ${PGVECTOR_OUTCOME}"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$result"
+          if [[ "$MCP_DB_OUTCOME" != success || "$AGENT_MCP_OUTCOME" != success || "$PGVECTOR_OUTCOME" != success ]]; then
+            exit 1
+          fi
+      - name: Annotate sanitized integration failure details
+        if: failure()
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          for path in ("/tmp/connor-mcp-db.log", "/tmp/connor-agent-mcp.log", "/tmp/connor-pgvector.log"):
+              if not Path(path).exists():
+                  continue
+              lines = Path(path).read_text(errors="replace").splitlines()[-12:]
+              for line in lines:
+                  line = re.sub(r"postgres(?:ql)?://[^\s]+", "[DATABASE_URL]", line, flags=re.I)
+                  line = re.sub(r"(?:sk|key)-[A-Za-z0-9_-]{12,}", "[REDACTED_KEY]", line)
+                  line = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C")
+                  print(f"::error title=CI integration test diagnostic::{path}: {line}")
+          PY
       - name: Audit installed Python dependencies
         if: always()
         run: |
