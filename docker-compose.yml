@@ -29,6 +29,8 @@ services:
       timeout: 3s
       retries: 20
     environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8000
       DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
       DEMO_EMPLOYEE_ID: E102
       MCP_DEMO_EMPLOYEE_ID: E102
@@ -41,10 +43,6 @@ services:
       DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
       MCP_URL: http://mcp:8000/mcp
       DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
-      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-claude-haiku-5-5}"
-      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4o-mini}"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
-      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000}"
       DEMO_ACCESS_TOKEN: "${DEMO_ACCESS_TOKEN:-}"
       DEMO_RATE_LIMIT_PER_MINUTE: "${DEMO_RATE_LIMIT_PER_MINUTE:-30}"
