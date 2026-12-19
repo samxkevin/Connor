@@ -40,14 +40,16 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/pyproject.toml
+      - name: Create isolated backend environment
+        run: python -m venv .venv
       - name: Install backend and test dependencies
-        run: python -m pip install -e 'backend/.[test]'
+        run: .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -e 'backend/.[test]'
       - name: Compile backend
         working-directory: backend
-        run: python -m compileall -q app tests
+        run: ../.venv/bin/python -m compileall -q app tests
       - name: Run offline behavior, API and actual MCP protocol tests
         working-directory: backend
-        run: pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py
+        run: ../.venv/bin/pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py
       - name: MCP tools against PostgreSQL (actual protocol and persistence)
         id: mcp_db
         continue-on-error: true
@@ -95,11 +97,21 @@ jobs:
                   line = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C")
                   print(f"::error title=CI integration test diagnostic::{path}: {line}")
           PY
-      - name: Audit installed Python dependencies
+      - name: Audit isolated Python dependencies
         if: always()
         run: |
-          python -m pip install --upgrade pip pip-audit
-          pip-audit --skip-editable
+          set +e
+          .venv/bin/python -m pip install --upgrade pip pip-audit
+          install_status=$?
+          .venv/bin/pip-audit --skip-editable 2>&1 | tee /tmp/connor-pip-audit.log
+          audit_status=${PIPESTATUS[0]}
+          {
+            echo '## Python dependency audit output'
+            echo '```text'
+            cat /tmp/connor-pip-audit.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$install_status" != 0 || "$audit_status" != 0 ]]; then exit 1; fi
 
   frontend:
     runs-on: ubuntu-latest
