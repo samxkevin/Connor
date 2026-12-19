@@ -12,7 +12,14 @@ EMBEDDING_DIMENSIONS = 384
 @lru_cache(maxsize=1)
 def embedder():
     from sentence_transformers import SentenceTransformer
-    model = SentenceTransformer(settings.embedding_model)
+    device = settings.embedding_device
+    if device == "auto":
+        try:
+            import torch
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        except ImportError:
+            device = "cpu"
+    model = SentenceTransformer(settings.embedding_model, device=device)
     dimension = model.get_sentence_embedding_dimension()
     if dimension != EMBEDDING_DIMENSIONS:
         raise ValueError(f"Embedding model must return {EMBEDDING_DIMENSIONS} dimensions; got {dimension}")
