@@ -23,10 +23,15 @@ services:
     expose:
       - "8000"
     command: ["sh", "-c", "python -c 'from app.db.schema import initialize; initialize()' && python -m app.mcp.server"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8000),2); s.close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     environment:
       DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
-      DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
-      MCP_DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
+      DEMO_EMPLOYEE_ID: E102
+      MCP_DEMO_EMPLOYEE_ID: E102
 
   api:
     build:
@@ -37,10 +42,11 @@ services:
       MCP_URL: http://mcp:8000/mcp
       DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
       MODEL_PROVIDER: "${MODEL_PROVIDER:-none}"
-      MODEL_NAME: "${MODEL_NAME:-claude-3-5-haiku-latest}"
+      ANTHROPIC_MODEL: "${ANTHROPIC_MODEL:-claude-haiku-4-5}"
+      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-4o-mini}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000}"
     ports:
       - "8000:8000"
     command: ["sh", "-c", "python -c 'from app.rag.service import index_policies; print(\"Indexed chunks:\", index_policies())' && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
@@ -48,7 +54,7 @@ services:
       db:
         condition: service_healthy
       mcp:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata:

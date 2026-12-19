@@ -1,15 +1,27 @@
 # CONNOR architecture notes
 
-## Request paths
+## Data flow
 
-Text: browser or Gradio → FastAPI `/api/ask` → compiled LangGraph graph → deterministic input/injection/scope guards → one of (pgvector RAG, MCP protocol client tool, refusal) → PII-redacted output.
+Text: browser/Gradio → FastAPI request/response validation → compiled LangGraph → input normalization → injection guard → HR/IT scope and fixed-identity authorization → deterministic intent route → (policy retrieval/answer validator, MCP employee lookup, MCP ticket insert, or refusal) → PII output redaction.
 
-Voice: browser microphone / Colab microphone → FastAPI `/api/voice` → OpenAI transcription → same `/api/ask` / LangGraph implementation → output PII redaction → OpenAI TTS using redacted final answer → browser audio playback. Voice does not get its own model or tool policy.
+Voice: microphone upload → content type/body cap → OpenAI transcription → same `POST /api/ask` function and graph → final answer and evidence metadata → PII redaction → OpenAI TTS using only the redacted answer → browser/Gradio audio playback. The upload is closed after processing; no named raw recording is written by application code.
 
-## Process and data boundaries
+## Boundaries
 
-The MCP service is a separate process/container, and its tools are exposed over MCP Streamable HTTP on the private Compose network. It owns a fixed demo employee identity from its server environment; model-visible arguments cannot set employee IDs. The app's API does not trust its demo identity header. PostgreSQL is a separate Compose service; the app writes policy embeddings and reads them via vector similarity search. Schema seeding contains only synthetic records.
+- **API:** one fixed synthetic E102 identity. Client identity headers are not consumed. API prevents explicit E103 requests, but unauthenticated API access remains demo-only.
+- **MCP client:** official Python SDK `streamable_http_client`, short network timeout and a three-tool allowlist. There is no arbitrary-SQL route.
+- **MCP server:** independent FastMCP process using Streamable HTTP on the private Compose network. Tools accept no identity argument; they derive identity from server environment and fail closed when absent/malformed.
+- **PostgreSQL:** parameterized employee/ticket queries and pgvector policy store. Database connections use bounded connect/statement timeouts.
+- **RAG:** Markdown sources are split by heading and chunked. Stored SHA-256 + model ID allows idempotent unchanged-source indexing and changed/deleted document updates. HNSW cosine index, retrieval score threshold, source metadata and conservative numeric/lexical output validation.
+- **Providers:** Anthropic/OpenAI text adapters and OpenAI STT/TTS are server-side only. No provider is called by ordinary deterministic tests.
 
-## Intentional constraints
+## Guardrail and evidence limits
 
-The demo trades broad language understanding for understandable/controlled routing. An explicit intent classifier is currently a small deterministic phrase/keyword router in the LangGraph node. The model receives only policy evidence for policy questions and cannot call arbitrary SQL. LLM policy composition is optional and fails closed if no configured provider is available. Human authorization, production identity, and operational controls remain deployment work.
+The graph is auditable, but its injection rules and scope detection are deterministic heuristics, not perfect classifiers. Retrieved text is untrusted and patterns matching known prompt injection cause refusal. Obvious contradictions in numeric facts can be refused. Output validation checks retrieved numeric values and lexical overlap; it is not an NLI/semantic entailment guarantee. PII regexes target common examples and can both miss formats and over-redact. These controls reduce risk but do not make the demo safe for real employee records.
+
+## Verification tiers
+
+1. Offline unit/API tests inject deterministic model/retrieval/tool collaborators.
+2. A protocol test starts the standalone MCP process and uses an actual MCP SDK client to discover tool schemas over Streamable HTTP.
+3. PostgreSQL integration tests run under GitHub Actions with pgvector, start the MCP process, invoke leave/assets/ticket tools, query persistence, and exercise real vector similarity/index updates with deterministic local test vectors.
+4. Real sentence-transformer model download/inference and paid external provider calls are not part of CI; no live credential integration is claimed.
