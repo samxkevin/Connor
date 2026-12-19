@@ -8,16 +8,15 @@ CONNOR is an integrated HR/IT helpdesk engineering demo. A FastAPI service hosts
 
 ## Repository status and validation
 
-This code is on the feature branch used for this review. The first project implementation and subsequent hardening changes are committed on that branch. A pull request and GitHub CI status are linked below once available; no merge or deployment is implied.
+The implementation is committed and independently visible on GitHub at [`9dcbab0`](https://github.com/samxkevin/Connor/commit/9dcbab0ff9d975c8146120a5668acf92df5d65e5). It is proposed, not merged, in [PR #1](https://github.com/samxkevin/Connor/pull/1). [GitHub Actions run `50466624180`](https://github.com/samxkevin/Connor/actions/runs/50466624180) completed successfully for that PR commit; no deployment or merge is implied.
 
-**Validation performed in the current workspace:**
+**Validation results for the reviewed commit:**
 
-- Backend compile check and pytest: **32 passed, 3 skipped**. The three skips are the PostgreSQL-backed integration cases that need a running PostgreSQL/pgvector service. The ordinary tests also start a separate MCP server process and use an MCP client over Streamable HTTP to discover its tools and schemas.
-- Frontend `npm run build`: **passed** with Next.js 15.5.31.
-- Frontend `npm audit --omit=dev`: **0 production dependency vulnerabilities reported**.
-- Python `pip-audit --skip-editable`: **no known vulnerabilities reported** for installed dependencies at the time run.
-- Docker Compose YAML was parsed and checked for the expected three services. Docker itself is not installed in this workspace, so image builds and `docker compose up` have not been run here.
-- No live Anthropic/OpenAI model calls, embeddings download, STT/TTS calls, or PostgreSQL-backed MCP tool calls were run here. Those paths are configured and have provider-free or CI integration coverage as described below; do not interpret this as live-provider verification.
+- Local backend compile check and `pytest -q`: **32 passed, 3 skipped**. The three skips are PostgreSQL/pgvector integration cases because this workspace has no Docker or local Postgres. The protocol test did start a separate MCP server and use the MCP SDK client over Streamable HTTP to discover its tool schemas.
+- Local frontend `npm run build`: **passed** with Next.js 15.5.31; `npm audit --omit=dev`: **0 production dependency vulnerabilities reported**.
+- Local Python `pip-audit --skip-editable`: **no known vulnerabilities reported**. The CI image initially exposed a vulnerable runner-provided `setuptools`; the workflow now creates an isolated virtual environment and upgrades the audit toolchain before scanning.
+- **GitHub Actions run `50466624180` passed on commit `9dcbab0ff9d975c8146120a5668acf92df5d65e5`:** offline backend/API/MCP protocol tests; all three real PostgreSQL/pgvector + separate MCP process integration tests; Python dependency audit; frontend install, production dependency audit and production build; and Docker Compose configuration validation. The integration run executed the actual MCP protocol and Postgres SQL path. Its RAG lifecycle test used deterministic test embeddings to exercise real pgvector similarity and index updates; it did not download/run the sentence-transformers model.
+- Docker itself is not installed in the local workspace, so a full `docker compose up`/image build was not run locally. No credentialed Anthropic/OpenAI text call or OpenAI STT/TTS call was made; no live-provider integration is claimed.
 
 The exact commands, current case count and CI state are kept honest in the “Testing and evidence” section. Test totals can change when the suite changes; use the test output from the revision under review.
 
@@ -219,7 +218,7 @@ npm audit --omit=dev
 npm run build
 ```
 
-CI is configured in `.github/workflows/ci.yml` to run backend unit/API/live MCP + pgvector tests using `pgvector/pgvector:pg16`, frontend install/audit/build, and `docker compose config --quiet`. A CI result should be read from the linked GitHub Actions run for the pushed commit; the YAML being present is not evidence that Actions passed. Real LLM/STT/TTS integration tests are not included in ordinary CI because they require external credentials and paid provider requests.
+CI is configured in `.github/workflows/ci.yml` to run backend unit/API/live MCP + pgvector tests using `pgvector/pgvector:pg16`, frontend install/audit/build, and `docker compose config --quiet`. The PR Actions run above is the observed successful run for the reviewed commit; check the linked run for per-job detail. Real LLM/STT/TTS integration tests are not included in ordinary CI because they require external credentials and paid provider requests.
 
 ### Representative behavior cases
 
@@ -234,7 +233,7 @@ CI is configured in `.github/workflows/ci.yml` to run backend unit/API/live MCP 
 - Email, phone and sensitive identifier examples — output redaction; voice TTS mock asserts only the redacted answer is spoken.
 - “Create a helpdesk ticket for laptop issue” — protocol integration inserts a PostgreSQL ticket and checks the returned ID and stored row.
 
-Offline unit collaborators are deterministic by design. They verify workflow behavior, not live model or database claims. The protocol test actually starts the standalone MCP process and checks real MCP discovery/schemas without needing the database. The three DB integration tests are **skipped locally** when `RUN_DB_INTEGRATION` is unset; run the configured GitHub Actions job for real PostgreSQL/MCP evidence.
+Offline unit collaborators are deterministic by design. They verify workflow behavior, not live model or database claims. The protocol test actually starts the standalone MCP process and checks real MCP discovery/schemas without needing the database. The three DB integration tests are **skipped locally** when `RUN_DB_INTEGRATION` is unset; they passed against PostgreSQL/pgvector and a separate MCP process in the linked GitHub Actions run.
 
 ## Known limits / review notes
 
@@ -243,7 +242,7 @@ Offline unit collaborators are deterministic by design. They verify workflow beh
 - Text provider APIs and OpenAI voice have not been credential-tested. The app refuses policy composition when no text provider is configured.
 - Text scope and injection guards are deterministic heuristics; lexical/numeric output checks are not a formal entailment verifier.
 - Policy ingestion handles Markdown only. No OCR, PDF/DOCX parsing, document ACLs, version approval or retention workflow.
-- Local actual pgvector retrieval/MCP tool calls are not verified in this workspace without Docker/PostgreSQL; CI is configured to provide this.
+- Local actual pgvector retrieval/MCP tool calls are not run in this workspace without Docker/PostgreSQL; the linked PR CI did run and pass those integration tests.
 - Add privacy-reviewed provider settings, real per-request identity propagation, red-team evaluation, stronger claim verification, model output structured schema, operational metrics, and integration-test reporting before deployment.
 
 ## Demo video outline (under five minutes)
