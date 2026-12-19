@@ -230,7 +230,7 @@ python backend/tests/evaluation/evaluate_rag.py
 
 The current harness result is **Recall@3 1.0000, MRR to expected section 0.9259, source hit@3 1.0000, source+section hit@3 1.0000** over 9 answerable cases. In 3 unsupported questions, 1/3 still has nonzero lexical overlap with some policy text, illustrating why similarity/overlap alone cannot establish an answer. These are baseline ranking measurements, not semantic relevance/citation correctness, not a production pgvector run, and not refusal-quality measurements. Ground truth is explicit in `backend/tests/evaluation/rag_cases.json`.
 
-CI is configured in `.github/workflows/ci.yml` to run backend unit/API/live MCP + pgvector tests with `pgvector/pgvector:pg16`, full frontend audit/tests/lint/typecheck/build, Compose validation and stack startup smoke testing, plus a backend Docker image build. Each remote check applies only to the commit shown on its Actions run. Live LLM/STT/TTS calls remain excluded because they require secrets and can incur cost.
+CI is configured in `.github/workflows/ci.yml` to run backend unit/API/live MCP + pgvector tests with `pgvector/pgvector:pg16`, full frontend audit/tests/lint/typecheck/build, and Compose Docker image build plus PostgreSQL/MCP/API readiness and a real API→MCP→PostgreSQL request. The Compose smoke test creates an empty policy table so it need not download an embedding model; real policy indexing/vector retrieval is independently exercised by the PostgreSQL integration test with explicitly deterministic test embeddings. Each remote check applies only to the commit shown on its Actions run. Live LLM/STT/TTS calls remain excluded because they require secrets and can incur cost.
 
 ### Live provider smoke tests (explicit opt-in only)
 
