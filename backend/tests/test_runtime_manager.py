@@ -59,6 +59,20 @@ def test_start_is_idempotent_when_health_check_passes(tmp_path):
     assert created == []
 
 
+def test_http_readiness_requires_ready_payload(tmp_path, monkeypatch):
+    class Response:
+        status = 200
+        def __init__(self, payload): self.payload = payload
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self): return self.payload
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response(b'{"status":"ready"}'))
+    assert LocalRuntime._http_ready("http://127.0.0.1/health/ready")
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response(b'{"status":"ok"}'))
+    assert not LocalRuntime._http_ready("http://127.0.0.1/health/ready")
+
+
 def test_close_stops_only_owned_child_processes(tmp_path):
     child = FakeProcess()
     manager = LocalRuntime(tmp_path, popen=lambda *a, **k: child)

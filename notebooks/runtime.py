@@ -51,8 +51,12 @@ class LocalRuntime:
     def _http_ready(url: str, timeout: float = 2.0) -> bool:
         try:
             from urllib.request import urlopen
+            import json
             with urlopen(url, timeout=timeout) as response:
-                return 200 <= response.status < 300
+                if not 200 <= response.status < 300:
+                    return False
+                payload = json.loads(response.read().decode("utf-8"))
+                return isinstance(payload, dict) and payload.get("status") == "ready"
         except Exception:
             return False
 
