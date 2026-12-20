@@ -58,7 +58,7 @@ def test_notebook_selects_one_matching_postgres_cluster_and_checks_loopback():
     assert '"apt-get", "update"]' in setup
     assert '"apt-get", "install", "-y", "postgresql"' in setup
     assert '"-qq"' not in setup
-    assert "result.returncode" in setup and "Review the complete command output above" in setup
+    assert "result.returncode" in setup and "command stderr" in setup and "capture_output=True" in setup
 
 
 def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler():
