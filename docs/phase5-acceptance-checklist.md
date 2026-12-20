@@ -76,6 +76,6 @@ The default unit suite skips database integration tests unless explicitly enable
 - The database installation cell currently requires a Debian/Ubuntu-style Linux environment with package-manager privileges.
 - First execution requires network access to install open-source dependencies and download public model weights.
 - Model loading and performance depend on available RAM, VRAM, CUDA, and audio codec support.
-- Inline Gradio rendering and microphone capture depend on notebook frontend and browser permission support. Public sharing is disabled by design.
+- Inline Gradio rendering and microphone capture depend on notebook frontend and browser permission support. The temporary Gradio share link is public while active; do not share it with untrusted parties or use real employee data.
 - The current guardrails are heuristic and the employee identity is fixed synthetic context, not production authentication.
 - No permanent cloud service, production deployment, or real-employee access is implemented or claimed.

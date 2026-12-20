@@ -23,8 +23,16 @@ class State(TypedDict, total=False):
 
 
 def _llm_answer(question: str, evidence: list[dict]) -> str:
-    """Generate against retrieved, delimited evidence using only the local model adapter."""
-    from app.providers.local_llm import generate_policy_answer
+    """Generate from retrieved passages using configured Cohere or local adapter.
+
+    The optional remote generator is chosen only when a server-side credential is
+    present. Its answer still passes the same grounding/citation/redaction checks.
+    """
+    import os
+    if os.environ.get("COHERE_API_KEY", "").strip():
+        from app.providers.cohere_answer import generate_policy_answer
+    else:
+        from app.providers.local_llm import generate_policy_answer
     return generate_policy_answer(question, evidence)
 
 

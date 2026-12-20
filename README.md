@@ -2,7 +2,7 @@
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding & **R**esolution.
 
-CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local LLM inference, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime.
+CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime. Answer generation uses the deterministic local model by default; an optional Cohere API integration can be enabled with a server-side `COHERE_API_KEY` environment variable.
 
 > **Synthetic data only.** E102 and E103 are demonstration employee records. The fixed E102 context is not employee authentication or authorization for real employee data. Do not use real HR records.
 
@@ -36,7 +36,7 @@ flowchart TB
   K --- MCP
 ```
 
-All listeners remain loopback-only. Gradio sharing is disabled; browser audio goes to same-origin routes on the notebook UI, whose Python callbacks forward to the existing loopback FastAPI service. Browser code never calls database or MCP ports directly.
+Application services remain loopback-only. Gradio creates a temporary HTTPS share link for the user-facing notebook UI; browser audio goes to same-origin routes on that UI, whose Python callbacks forward to the existing loopback FastAPI service. Browser code never calls database or MCP ports directly.
 
 ## First run: embedded Gradio interface
 
@@ -46,7 +46,7 @@ Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment a
 
 **Continuous voice:** open **Continuous voice**, start a session, and grant microphone permission. Browser VAD segments utterances, transfers the actual MediaRecorder bytes to same-origin UI routes, and displays live level feedback, transcript, answer, citations, route, and tool activity. Local faster-whisper ASR and Kokoro TTS surround the same guarded `/api/voice` path used by uploads. It resumes listening after each answer; speaking during playback interrupts it. **Upload a recording** remains as a fallback for WAV, MP3, WebM, OGG, MP4, or M4A where the installed decoder supports the codec.
 
-The interface provides a persistent Light/Dark switch, conversation history, citation cards, actual route/tool/refusal details, expandable diagnostics, microphone states, and responsive layout. Theme preference is saved in browser local storage. No share tunnel or external hosting is used. Launch exceptions are printed with their traceback. Automated tests do not prove notebook-browser rendering or live speech/model behavior.
+The interface provides a persistent Light/Dark switch, conversation history, citation cards, actual route/tool/refusal details, expandable diagnostics, microphone states, and responsive full-width layout. Dark mode uses pitch-black surfaces; both themes use Roboto Serif and a layered animated aurora/grid background. Theme preference is saved in browser local storage. The temporary Gradio share tunnel exposes the UI only; application data services remain loopback-only. Launch exceptions are printed with their traceback. Automated tests do not prove notebook-browser rendering or live speech/model behavior.
 
 The notebook is ordered as follows:
 
@@ -64,7 +64,18 @@ The notebook is ordered as follows:
 
 The database startup cell targets a Debian/Ubuntu-style Linux runtime with package-manager access. It installs PostgreSQL and builds the matching pgvector extension from source if unavailable. Unsupported or restricted runtimes stop with the unmet prerequisite; the notebook does not substitute a remote database.
 
-No Docker daemon, remote database, hosted API URL, API key, or paid inference endpoint is used. Gradio's temporary share tunnel is enabled only to provide the requested public UI link; API, database and MCP services remain loopback-only and the browser reaches backend routes through the Gradio UI. Internet access is needed for initial open-source package and model-weight downloads and for the share tunnel. Inference remains local; there is no remote fallback.
+No Docker daemon or remote database is used. The optional Cohere integration sends only PII-redacted questions and retrieved passages to its API when `COHERE_API_KEY` is set; otherwise answer generation remains local. Cohere usage may consume account credits. Gradio's temporary share tunnel is enabled only for the UI; API, database and MCP services remain loopback-only. Internet access is needed for package/model downloads and the share tunnel.
+
+## Answer generation and optional Cohere configuration
+
+The local backend is the default and uses greedy decoding for repeatable generation. To opt into Cohere, configure `COHERE_API_KEY` in the Python process environment **before starting FastAPI**; never paste credentials into notebook source, a tracked file, browser code, or a URL. For an interactive notebook, run this in a temporary cell before the FastAPI startup cell, then do not save the entered value or cell output:
+
+```python
+import getpass, os
+os.environ["COHERE_API_KEY"] = getpass.getpass("Cohere API key: ")
+```
+
+`COHERE_MODEL` can select another model available to the account; the default is `command-a-03-2025`. The request uses temperature `0` and seed `42`, but remote model output can still vary across provider/model revisions. Only PII-redacted questions and retrieved policy text are sent, and CONNOR's answer grounding, citation, refusal, and output-redaction checks still apply. Remote use may consume account credits. A key pasted into chat or logs should be revoked and replaced before configuring the runtime.
 
 ## Local models
 
@@ -73,7 +84,7 @@ No Docker daemon, remote database, hosted API URL, API key, or paid inference en
 - **Speech recognition:** faster-whisper with GPU inference when available and explicit CPU fallback.
 - **Speech synthesis:** Kokoro, with GPU inference when available and explicit CPU fallback.
 
-Model weights are loaded in the notebook runtime. The notebook performs a real generation benchmark in a short-lived process and records hardware, selected model, load time, model footprint, generation time, and CUDA peak allocation where available. Load or inference errors are reported; there is no external-provider fallback.
+Local model weights are loaded in the notebook runtime. The notebook performs a real generation benchmark in a short-lived process and records hardware, selected model, load time, model footprint, generation time, and CUDA peak allocation where available. When `COHERE_API_KEY` is configured in the FastAPI process environment, Cohere Command A is used instead for answer composition with temperature zero and a fixed seed. The credential is never read by browser code or included in the notebook/repository. Both answer paths retain the same evidence-grounding, citation and PII-redaction checks.
 
 ## Data and guardrails
 

@@ -137,6 +137,10 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert 'data-connor-theme="light"' in ui.blocks.kwargs["css"]
     assert 'data-connor-theme="dark"' in ui.blocks.kwargs["css"]
     assert "prefers-color-scheme: dark" in ui.blocks.kwargs["js"]
+    assert "--bg:#000000" in ui.blocks.kwargs["css"]
+    assert "Roboto+Serif" in ui.blocks.kwargs["css"] and "connor-aurora" in ui.blocks.kwargs["css"]
+    assert "max-width:1500px" in ui.blocks.kwargs["css"] and "min-width:0" in ui.blocks.kwargs["css"]
+    assert "/connor-voice/health" in ui.blocks.kwargs["js"]
     ui.close()
 
 
