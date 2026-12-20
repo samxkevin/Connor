@@ -62,12 +62,22 @@ class LocalRuntime:
 
     def _start(self, name: str, command: list[str], ready, timeout: float, env: dict[str, str]):
         current = self.processes.get(name)
-        if current is not None and current.poll() is None and ready():
-            return current
+        if current is not None and current.poll() is None:
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if current.poll() is not None:
+                    break
+                if ready():
+                    return current
+                time.sleep(1)
+            if current.poll() is None:
+                raise TimeoutError(f"Owned {name} process is still alive but not healthy; refusing to start a duplicate. Check {self.logs / (name + '.log')} and resolve the service failure before retrying.")
         if ready():
             return None
 
         log_path = self.logs / f"{name}.log"
+        if self._port_open(int(env.get("MCP_PORT" if name == "mcp" else "API_PORT", "8001" if name == "mcp" else "8000"))):
+            raise RuntimeError(f"Port conflict: {name} port is open but its expected readiness check failed. Stop the conflicting local service or choose a different {'MCP_PORT' if name == 'mcp' else 'API_PORT'}; no process was terminated.")
         log_file = log_path.open("ab", buffering=0)
         self._log_handles.append(log_file)
         process = self._popen(

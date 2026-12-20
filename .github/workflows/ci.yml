@@ -48,24 +48,25 @@ jobs:
       - name: Compile backend
         working-directory: backend
         run: ../.venv/bin/python -m compileall -q app tests
-      - name: Run offline behavior, API and actual MCP protocol tests
+      - name: Run complete deterministic offline backend suite
         working-directory: backend
-        run: ../.venv/bin/pytest -q tests/test_agent.py tests/test_api.py tests/test_mcp_protocol.py tests/test_local_llm.py tests/test_voice_local.py tests/test_runtime_manager.py tests/test_notebook_contract.py tests/test_notebook_native_ui.py
+        run: ../.venv/bin/pytest -q -ra -m "not integration" -c pyproject.toml tests
+
       - name: MCP tools against PostgreSQL (actual protocol and persistence)
         id: mcp_db
         continue-on-error: true
         working-directory: backend
-        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_mcp_client_discovers_scoped_tools_and_calls_live_postgres 2>&1 | tee /tmp/connor-mcp-db.log
+        run: set -o pipefail; ../.venv/bin/pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_mcp_client_discovers_scoped_tools_and_calls_live_postgres 2>&1 | tee /tmp/connor-mcp-db.log
       - name: Agent routes through live MCP server
         id: agent_mcp
         continue-on-error: true
         working-directory: backend
-        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_agent_routes_employee_query_through_real_mcp_server 2>&1 | tee /tmp/connor-agent-mcp.log
+        run: set -o pipefail; ../.venv/bin/pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_agent_routes_employee_query_through_real_mcp_server 2>&1 | tee /tmp/connor-agent-mcp.log
       - name: pgvector similarity and source update lifecycle
         id: pgvector
         continue-on-error: true
         working-directory: backend
-        run: pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_pgvector_ingestion_similarity_persistence_and_source_updates 2>&1 | tee /tmp/connor-pgvector.log
+        run: set -o pipefail; ../.venv/bin/pytest -q -ra --tb=short tests/integration/test_postgres_mcp.py::test_pgvector_ingestion_similarity_persistence_and_source_updates 2>&1 | tee /tmp/connor-pgvector.log
       - name: Summarize real-service integration results
         if: always()
         env:

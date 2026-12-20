@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -71,6 +73,24 @@ def test_http_readiness_requires_ready_payload(tmp_path, monkeypatch):
     assert LocalRuntime._http_ready("http://127.0.0.1/health/ready")
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response(b'{"status":"ok"}'))
     assert not LocalRuntime._http_ready("http://127.0.0.1/health/ready")
+
+
+def test_start_reports_unhealthy_port_conflict_without_terminating_owner(tmp_path, monkeypatch):
+    manager = LocalRuntime(tmp_path, popen=lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not spawn")))
+    monkeypatch.setattr(manager, "_port_open", lambda port: True)
+    with pytest.raises(RuntimeError, match="Port conflict.*no process was terminated"):
+        manager._start("api", ["unused"], lambda: False, 1, {"API_PORT": "8456"})
+
+
+def test_rerun_does_not_spawn_duplicate_for_unhealthy_owned_process(tmp_path, monkeypatch):
+    child = FakeProcess()
+    child.returncode = None
+    manager = LocalRuntime(tmp_path, popen=lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not spawn")))
+    manager.processes["api"] = child
+    monkeypatch.setattr("notebooks.runtime.time.sleep", lambda _seconds: None)
+    with pytest.raises(TimeoutError, match="refusing to start a duplicate"):
+        manager._start("api", ["unused"], lambda: False, 0, {"API_PORT": "8456"})
+    assert child.poll() is None
 
 
 def test_close_stops_only_owned_child_processes(tmp_path):
