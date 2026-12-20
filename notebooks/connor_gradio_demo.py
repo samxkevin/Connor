@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import tempfile
 import threading
+import time
 from typing import Any
 from urllib.parse import urlsplit
 import wave
@@ -41,7 +42,7 @@ CSS = r"""
   --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d;
 }
 html[data-connor-theme="dark"] {
-  color-scheme:dark; --bg:#050605; --surface:rgba(15,17,16,.91); --surface-solid:#101211;
+  color-scheme:dark; --bg:#000000; --surface:rgba(15,17,16,.91); --surface-solid:#101211;
   --surface-2:#171a18; --ink:#f1f3f0; --muted:#a3aaa5; --line:#2a302c;
   --accent:#5ec9a9; --accent-soft:rgba(94,201,169,.15); --user:#18231f;
   --shadow:0 30px 100px rgba(0,0,0,.52); --danger:#a3aaa5; --good:#76d9b4;
@@ -50,7 +51,11 @@ html[data-connor-theme="dark"] {
   --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d;
 }
 html,body { min-height:100%; background:var(--bg)!important; color:var(--ink)!important; }
-body { margin:0; font-family:'Roboto Serif',Georgia,serif!important; background-image:radial-gradient(600px circle at var(--pointer-x,50%) var(--pointer-y,40%),var(--accent-soft),transparent 72%),radial-gradient(ellipse at 8% 2%,rgba(116,128,121,.08),transparent 26%); background-attachment:fixed!important; }
+body { margin:0; font-family:'Roboto Serif',Georgia,serif!important; }
+#connor-glow { position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(600px circle at var(--pointer-x,50%) var(--pointer-y,40%),var(--accent-soft),transparent 72%),radial-gradient(ellipse at 8% 2%,rgba(116,128,121,.08),transparent 26%); }
+.connor-thinking { color:var(--accent); animation:connor-pulse 1.2s ease-in-out infinite; }
+@keyframes connor-pulse { 0%,100%{opacity:.55} 50%{opacity:1} }
 #connor-atmosphere { position:fixed; inset:0; z-index:0; width:100vw; height:100vh; pointer-events:none; opacity:.36; }
 .gradio-container { position:relative; z-index:1; width:100%!important; max-width:none!important; margin:0!important; padding:clamp(14px,2.4vw,38px)!important; overflow-x:hidden!important; background:transparent!important; color:var(--ink)!important; font-family:'Roboto Serif',Georgia,serif!important; --color-accent:var(--accent); --color-accent-soft:var(--accent-soft); --button-primary-background-fill:var(--accent); --button-primary-background-fill-hover:var(--accent); --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d; }
 .gradio-container * { box-sizing:border-box; font-family:'Roboto Serif',Georgia,serif; font-weight:400; }
@@ -119,25 +124,146 @@ footer,.built-with,.built-with-gradio,[class*="built-with"],#settings,[aria-labe
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 """
 
-APP_JS = r"""
-() => {
+APP_JS = r"""() => {
   const root=document.documentElement, key='connor-theme-v2';
   const C=window.__connorVoice||(window.__connorVoice={});
   const byId=(id)=>document.getElementById(id);
-  const applyTheme=(v)=>{root.dataset.connorTheme=v;try{localStorage.setItem(key,v);}catch(e){}const b=byId('connor-theme-toggle');if(b){b.textContent=v==='dark'?'◐':'◑';b.title=v==='dark'?'Switch to light appearance':'Switch to dark appearance';b.setAttribute('aria-label',b.title);}drawAtmosphere();};
+  const reduceMotion=()=>Boolean(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function syncThemeButton(){
+    const b=byId('connor-theme-toggle');if(!b)return;
+    const dark=root.dataset.connorTheme==='dark';
+    const text=dark?'◐':'◑';
+    const title=dark?'Switch to light appearance':'Switch to dark appearance';
+    // Guarded writes: an unguarded textContent assignment here re-queued a
+    // childList mutation on every observer callback and froze the page.
+    if(b.textContent!==text)b.textContent=text;
+    if(b.title!==title){b.title=title;b.setAttribute('aria-label',title);}
+  }
+  const applyTheme=(v)=>{
+    const prev=root.dataset.connorTheme;
+    root.dataset.connorTheme=v;
+    try{localStorage.setItem(key,v);}catch(e){}
+    syncThemeButton();
+    if(prev!==v)scheduleDraw();
+  };
   let savedTheme='';try{savedTheme=localStorage.getItem(key)||'';}catch(e){}
   applyTheme(savedTheme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
-  const bindTheme=()=>{const b=byId('connor-theme-toggle');if(b){b.textContent=root.dataset.connorTheme==='dark'?'◐':'◑';b.title=root.dataset.connorTheme==='dark'?'Switch to light appearance':'Switch to dark appearance';b.setAttribute('aria-label',b.title);if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>applyTheme(root.dataset.connorTheme==='dark'?'light':'dark'));}}};
-  function drawAtmosphere(){if(!C.ambientCtx||!C.ambientCanvas)return;const canvas=C.ambientCanvas,ctx=C.ambientCtx,w=canvas.width=window.innerWidth,h=canvas.height=window.innerHeight;ctx.clearRect(0,0,w,h);const accent=getComputedStyle(root).getPropertyValue('--accent').trim()||'#55c9a7';const step=Math.max(64,Math.min(92,w/14));const points=[];for(let y=step*.5;y<h+step;y+=step){for(let x=step*.5;x<w+step;x+=step){const bx=x+Math.sin(x*.018+y*.011)*8,by=y+Math.cos(x*.012-y*.02)*7,dx=bx-(C.pointerX??w*.5),dy=by-(C.pointerY??h*.42),dist=Math.sqrt(dx*dx+dy*dy),push=dist<280?(1-dist/280)*24:0;points.push([bx+(dist?dx/dist*push:0),by+(dist?dy/dist*push:0)]);}}ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.globalAlpha=root.dataset.connorTheme==='dark'?.12:.09;for(let i=0;i<points.length;i++){for(let j=i+1;j<points.length;j++){const dx=points[i][0]-points[j][0],dy=points[i][1]-points[j][1];if(dx*dx+dy*dy<step*step*1.65){ctx.beginPath();ctx.moveTo(points[i][0],points[i][1]);ctx.lineTo(points[j][0],points[j][1]);ctx.stroke();}}}ctx.fillStyle=accent;ctx.globalAlpha=root.dataset.connorTheme==='dark'?.42:.34;for(const p of points){ctx.beginPath();ctx.arc(p[0],p[1],1.25,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
-  function initAtmosphere(){if(C.ambientCanvas)return;const canvas=document.createElement('canvas');canvas.id='connor-atmosphere';canvas.setAttribute('aria-hidden','true');document.body.prepend(canvas);C.ambientCanvas=canvas;C.ambientCtx=canvas.getContext('2d',{alpha:true});if(!C.ambientCtx)return;const move=e=>{C.pointerX=e.clientX;C.pointerY=e.clientY;root.style.setProperty('--pointer-x',(e.clientX/window.innerWidth*100)+'%');root.style.setProperty('--pointer-y',(e.clientY/window.innerHeight*100)+'%');drawAtmosphere();};window.addEventListener('pointermove',move,{passive:true});window.addEventListener('resize',drawAtmosphere,{passive:true});drawAtmosphere();}
-  initAtmosphere();
+
+  /* ---- Atmospheric grid: cached geometry, rAF-throttled, neighbour-candidate edges ---- */
+  function ensureLayers(){
+    if(!C.glow){
+      const g=document.createElement('div');g.id='connor-glow';g.setAttribute('aria-hidden','true');
+      g.style.setProperty('--pointer-x','50%');g.style.setProperty('--pointer-y','40%');
+      document.body.prepend(g);C.glow=g;
+    }
+    if(!C.ambientCanvas){
+      const c=document.createElement('canvas');c.id='connor-atmosphere';c.setAttribute('aria-hidden','true');
+      document.body.prepend(c);C.ambientCanvas=c;C.ambientCtx=c.getContext('2d',{alpha:true});
+    }
+    return Boolean(C.ambientCtx);
+  }
+  function rebuildGrid(){
+    if(!ensureLayers())return;
+    const w=window.innerWidth,h=window.innerHeight;
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    C.gridW=w;C.gridH=h;C.gridDpr=dpr;
+    const cv=C.ambientCanvas;
+    cv.width=Math.max(1,Math.round(w*dpr));cv.height=Math.max(1,Math.round(h*dpr));
+    cv.style.width=w+'px';cv.style.height=h+'px';
+    const step=Math.max(64,Math.min(92,w/14));
+    C.gridStep=step;
+    const rows=[];
+    for(let y=step*.5;y<h+step;y+=step){
+      const row=[];for(let x=step*.5;x<w+step;x+=step)row.push([x,y]);
+      if(row.length)rows.push(row);
+    }
+    const flat=[],offsets=[];let n=0;
+    for(const row of rows){offsets.push(n);for(const pt of row){flat.push(pt[0],pt[1]);n++;}}
+    const cand=[];
+    // NOTE: link() is defined outside the loops, so it cannot close over the
+    // loop variables — pass the current indices explicitly (a missing `r` here
+    // used to throw during evaluation and kill the rest of this script).
+    const link=(r,c,r2,c2)=>{if(r2<0||r2>=rows.length)return;if(c2<0||c2>=rows[r2].length)return;cand.push(offsets[r]+c,offsets[r2]+c2);};
+    for(let r=0;r<rows.length;r++){
+      for(let c=0;c<rows[r].length;c++){
+        link(r,c,r,c+1);link(r,c,r+1,c-1);link(r,c,r+1,c);link(r,c,r+1,c+1);
+        link(r,c,r,c-1);link(r,c,r-1,c-1);link(r,c,r-1,c);link(r,c,r-1,c+1);
+      }
+    }
+    C.gridFlat=flat;C.gridCand=cand;C.disp=new Float32Array(Math.max(2,n*2));
+    C.drawnOnce=false;
+  }
+  function drawAtmosphere(){
+    if(!C.gridFlat||!C.ambientCtx||!C.gridW)return;
+    const ctx=C.ambientCtx,dpr=C.gridDpr||1,w=C.gridW,h=C.gridH;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const accent=getComputedStyle(root).getPropertyValue('--accent').trim()||'#5ec9a9';
+    const step=C.gridStep||80;
+    const motion=!reduceMotion();
+    const px=motion?(C.pointerX??w*.5):null,py=motion?(C.pointerY??h*.42):null;
+    const src=C.gridFlat,n=src.length/2,out=C.disp;
+    if(!out||out.length<n*2)return;
+    for(let i=0;i<n;i++){
+      const x0=src[i*2],y0=src[i*2+1];
+      let x=x0+Math.sin(x0*.018+y0*.011)*8;
+      let y=y0+Math.cos(x0*.012-y0*.02)*7;
+      if(motion){
+        const dx=x-px,dy=y-py,dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<280&&dist>0.001){const push=(1-dist/280)*24;x+=dx/dist*push;y+=dy/dist*push;}
+      }
+      out[i*2]=x;out[i*2+1]=y;
+    }
+    const dark=root.dataset.connorTheme==='dark';
+    const cand=C.gridCand,maxD2=step*step*1.65;
+    ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.globalAlpha=dark?.12:.09;
+    ctx.beginPath();
+    for(let k=0;k<cand.length;k+=2){
+      const a=cand[k]*2,b=cand[k+1]*2;
+      const dx=out[a]-out[b],dy=out[a+1]-out[b+1];
+      if(dx*dx+dy*dy<maxD2){ctx.moveTo(out[a],out[a+1]);ctx.lineTo(out[b],out[b+1]);}
+    }
+    ctx.stroke();
+    ctx.fillStyle=accent;ctx.globalAlpha=dark?.42:.34;
+    ctx.beginPath();
+    for(let i=0;i<n;i++){const x=out[i*2],y=out[i*2+1];ctx.moveTo(x+1.25,y);ctx.arc(x,y,1.25,0,Math.PI*2);}
+    ctx.fill();
+    ctx.globalAlpha=1;
+    C.drawnOnce=true;
+  }
+  function scheduleDraw(){
+    if(C.drawPending)return;
+    C.drawPending=true;
+    requestAnimationFrame(()=>{C.drawPending=false;drawAtmosphere();});
+  }
+  function onPointerMove(e){
+    C.pointerX=e.clientX;C.pointerY=e.clientY;
+    if(C.glow){
+      C.glow.style.setProperty('--pointer-x',(e.clientX/window.innerWidth*100)+'%');
+      C.glow.style.setProperty('--pointer-y',(e.clientY/window.innerHeight*100)+'%');
+    }
+    if(!reduceMotion())scheduleDraw();
+  }
+  function bindAtmosphere(){
+    if(C.atmosphereBound)return;
+    C.atmosphereBound=true;
+    window.addEventListener('pointermove',onPointerMove,{passive:true});
+    let resizeTimer=null;
+    window.addEventListener('resize',()=>{
+      clearTimeout(resizeTimer);
+      resizeTimer=setTimeout(()=>{rebuildGrid();scheduleDraw();},150);
+    },{passive:true});
+    rebuildGrid();scheduleDraw();
+  }
+  bindAtmosphere();
+
   function status(text,state){const e=byId('connor-voice-status');if(e){e.textContent=text;e.dataset.state=state||'ready';}}
   function appendLine(who,text){const box=byId('connor-voice-log');if(!box)return;const row=document.createElement('div');row.className='connor-voice-line';const label=document.createElement('small');label.textContent=who;const body=document.createElement('div');body.textContent=text;row.append(label,body);box.appendChild(row);box.scrollTop=box.scrollHeight;}
   function stopPlayback(){if(C.audio){try{C.audio.pause();C.audio.currentTime=0;C.audio.src='';}catch(e){}C.audio=null;}if(C.audioUrl){URL.revokeObjectURL(C.audioUrl);C.audioUrl=null;}}
   async function fetchDeadline(url,options,ms,label){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...options,signal:ctl.signal});}catch(e){if(ctl.signal.aborted)throw new Error(label+' timed out after '+Math.round(ms/1000)+' seconds. Check the share connection and try again.');throw e;}finally{clearTimeout(timer);}}
   async function createSession(){const opts={cache:'no-store',credentials:'same-origin'};const probe=await fetchDeadline('/connor-voice/health',{...opts,method:'GET'},10000,'Voice service check');if(!probe.ok){const body=(await probe.text()).slice(0,180);throw new Error('Voice service check returned HTTP '+probe.status+(body?' · '+body:'' )+'.');}const r=await fetchDeadline('/connor-voice/session',{...opts,method:'POST'},10000,'Voice session creation');if(!r.ok){const body=(await r.text()).slice(0,180);throw new Error('Voice session creation returned HTTP '+r.status+(body?' · '+body:'' )+'.');}const j=await r.json();if(!j.session_id)throw new Error('Voice service did not create a session.');return j.session_id;}
   function chooseMime(){const m=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'];for(const t of m){try{if(MediaRecorder.isTypeSupported(t))return t;}catch(e){}}return '';}
-  function draw(){if(!C.active||!C.analyser)return;const canvas=byId('connor-voice-wave');if(!canvas)return;const ctx=canvas.getContext('2d'),w=canvas.width=canvas.clientWidth*devicePixelRatio,h=canvas.height=canvas.clientHeight*devicePixelRatio;const a=new Uint8Array(C.analyser.fftSize);C.analyser.getByteTimeDomainData(a);let rms=0;for(const x of a){const v=(x-128)/128;rms+=v*v;}rms=Math.sqrt(rms/a.length);ctx.clearRect(0,0,w,h);ctx.strokeStyle=getComputedStyle(root).getPropertyValue('--accent');ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();for(let i=0;i<a.length;i++){const x=i*w/(a.length-1),y=h/2+(a[i]-128)*h*.34/128;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();C.rms=rms;C.raf=requestAnimationFrame(draw);}
+  function draw(){if(!C.active||!C.analyser)return;const canvas=byId('connor-voice-wave');if(!canvas)return;const ctx=canvas.getContext('2d'),dpr=devicePixelRatio||1,w=canvas.clientWidth*dpr,h=canvas.clientHeight*dpr;if(canvas.width!==Math.round(w)||canvas.height!==Math.round(h)){canvas.width=Math.round(w);canvas.height=Math.round(h);}const a=new Uint8Array(C.analyser.fftSize);C.analyser.getByteTimeDomainData(a);let rms=0;for(const x of a){const v=(x-128)/128;rms+=v*v;}rms=Math.sqrt(rms/a.length);ctx.clearRect(0,0,w,h);ctx.strokeStyle=getComputedStyle(root).getPropertyValue('--accent');ctx.lineWidth=2*dpr;ctx.beginPath();for(let i=0;i<a.length;i++){const x=i*w/(a.length-1),y=h/2+(a[i]-128)*h*.34/128;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();C.rms=rms;C.raf=requestAnimationFrame(draw);}
   function startRecording(){if(!C.active||C.recorder||!C.stream)return;const mime=chooseMime();let rec;try{rec=new MediaRecorder(C.stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:undefined);}catch(e){status('This browser cannot record a supported microphone format.','error');return;}C.recorder=rec;C.chunks=[];C.startedAt=Date.now();rec.ondataavailable=e=>{if(e.data&&e.data.size)C.chunks.push(e.data);};rec.onstop=()=>{const type=rec.mimeType||mime||'application/octet-stream',blob=new Blob(C.chunks,{type});C.recorder=null;C.chunks=[];if(blob.size<256){if(C.active)status('No clear speech detected — listening again','listening');return;}sendTurn(blob,type);};rec.start(200);status('Speech detected · recording','speech');}
   function stopRecording(){if(C.recorder&&C.recorder.state==='recording')try{C.recorder.stop();}catch(e){C.recorder=null;}}
   async function sendTurn(blob,mime){if(!C.active||C.processing)return;C.processing=true;const id=String(++C.turn);status('Processing your request…','processing');const ctl=new AbortController();C.request=ctl;try{const res=await fetch('/connor-voice/turn',{method:'POST',headers:{'Content-Type':mime,'X-Connor-Session':C.session,'X-Connor-Turn':id},body:blob,credentials:'same-origin',signal:ctl.signal});const data=await res.json().catch(()=>({detail:'Voice server returned invalid data.'}));if(!res.ok)throw new Error(data.detail||('Voice request failed (HTTP '+res.status+').'));if(!C.active||id!==String(C.turn))return;if(data.received_audio_bytes!==blob.size)throw new Error('Audio byte-count verification failed. Please try again.');if(data.transcript)appendLine('YOU',data.transcript);if(data.answer){appendLine('CONNOR',data.answer);C.lastAnswer=data.answer;}if(data.citations&&data.citations.length){appendLine('SOURCES',data.citations.map(x=>[x.title,x.section,x.source_path].filter(Boolean).join(' · ')).join('\n'));}appendLine('AGENT ACTIVITY','Route: '+(data.route||'unknown')+' · '+(data.refusal?'Guardrail refusal':'response approved')+' · '+((data.tools&&data.tools.length)?'Tools: '+data.tools.join(', '):'No MCP tools were required.'));if(data.audio_base64){const raw=atob(data.audio_base64),arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);const wav=new Blob([arr],{type:data.audio_mime_type||'audio/wav'});C.audioUrl=URL.createObjectURL(wav);C.audio=new Audio(C.audioUrl);C.audio.onplay=()=>status('CONNOR is speaking · speak to interrupt','speaking');C.audio.onended=()=>{stopPlayback();if(C.active)status('Listening for your next question','listening');};await C.audio.play();}else status('Answer ready · listening again','listening');}catch(e){if(e.name!=='AbortError'&&C.active){status(e.message||'Voice request failed.','error');appendLine('VOICE ERROR',e.message||'Voice request failed.');}}finally{C.processing=false;C.request=null;if(C.active&&(!C.audio||C.audio.paused)&&byId('connor-voice-status')?.dataset.state==='processing')status('Listening for your next question','listening');}}
@@ -161,7 +287,8 @@ APP_JS = r"""
       C.ctx=new AC();let audioTimer;try{await Promise.race([C.ctx.resume(),new Promise((_,reject)=>{audioTimer=setTimeout(()=>reject(new Error('Browser audio could not start. Check microphone permissions and retry.')),8000);})]);}finally{clearTimeout(audioTimer);}
       if(token!==C.startToken||!C.starting)return;
       C.source=C.ctx.createMediaStreamSource(C.stream);C.analyser=C.ctx.createAnalyser();C.analyser.fftSize=1024;C.source.connect(C.analyser);
-      let calibration=[];const samples=new Uint8Array(C.analyser.fftSize);for(let i=0;i<12;i++){C.analyser.getByteTimeDomainData(samples);let sum=0;for(const x of samples){const v=(x-128)/128;sum+=v*v;}calibration.push(Math.sqrt(sum/samples.length));await new Promise(r=>setTimeout(r,35));}
+      status('Calibrating microphone…','calibrating');
+      let calibration=[];const samples=new Uint8Array(C.analyser.fftSize);for(let i=0;i<12;i++){if(token!==C.startToken||!C.starting){stream.getTracks().forEach(t=>t.stop());return;}C.analyser.getByteTimeDomainData(samples);let sum=0;for(const x of samples){const v=(x-128)/128;sum+=v*v;}calibration.push(Math.sqrt(sum/samples.length));await new Promise(r=>setTimeout(r,35));}
       calibration.sort((a,b)=>a-b);C.noiseFloor=Math.max(.003,calibration[Math.floor(calibration.length*.5)]||.003);C.startThreshold=Math.max(.012,C.noiseFloor*3.4);C.stopThreshold=Math.max(.008,C.noiseFloor*1.8);C.bargeThreshold=Math.max(.035,C.noiseFloor*4.5);
       C.starting=false;C.active=true;C.ending=false;C.turn=0;C.speechSince=0;C.silenceSince=0;C.bargeSince=0;
       status('Listening · speak naturally','listening');draw();
@@ -176,7 +303,23 @@ APP_JS = r"""
   function stopTracks(){if(C.stream)C.stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});C.stream=null;if(C.source)try{C.source.disconnect();}catch(e){}C.source=null;C.analyser=null;if(C.ctx){C.ctx.close().catch(()=>{});C.ctx=null;}if(C.raf)cancelAnimationFrame(C.raf);if(C.vad)clearInterval(C.vad);C.vad=null;}
   async function end(){if(!C.active&&!C.session&&!C.starting)return;C.ending=true;C.starting=false;C.startToken=(C.startToken||0)+1;C.active=false;if(C.request)C.request.abort();stopPlayback();if(C.recorder&&C.recorder.state==='recording'){C.recorder.onstop=null;try{C.recorder.stop();}catch(e){}}stopTracks();const sid=C.session;C.session='';if(sid)try{await fetch('/connor-voice/session/'+encodeURIComponent(sid),{method:'DELETE',credentials:'same-origin'});}catch(e){}const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st)st.disabled=false;if(en)en.disabled=true;status('Session ended · microphone released','ended');C.ending=false;}
   function bindVoice(){const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st&&!st.dataset.bound){st.dataset.bound='1';st.addEventListener('click',start);}if(en&&!en.dataset.bound){en.dataset.bound='1';en.addEventListener('click',end);}}
-  bindTheme();bindVoice();new MutationObserver(()=>{bindTheme();bindVoice();}).observe(document.body,{childList:true,subtree:true});
+  function bindTheme(){syncThemeButton();const b=byId('connor-theme-toggle');if(b&&!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>applyTheme(root.dataset.connorTheme==='dark'?'light':'dark'));}}
+  bindTheme();bindVoice();
+  // The composer is a multiline textbox (Enter inserts a newline). Send on
+  // Enter without Shift; Shift+Enter keeps the newline.
+  document.addEventListener('keydown',(e)=>{
+    if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
+    const ta=e.target;
+    if(!ta||ta.tagName!=='TEXTAREA')return;
+    if(!ta.offsetParent)return; // hidden tab
+    const send=[...document.querySelectorAll('button')].find(b=>(b.textContent||'').trim()==='Send');
+    if(!send)return;
+    e.preventDefault();
+    send.click();
+  },true);
+  // Observer callback must never mutate what it observes: syncThemeButton and
+  // bindVoice only write on mismatch, so the callback converges after one pass.
+  new MutationObserver(()=>{bindTheme();bindVoice();}).observe(document.body,{childList:true,subtree:true});
 }
 """
 
@@ -242,6 +385,9 @@ class ConnorGradioUI:
         self.session = session
         self.voice_store = None
         self._voice_routes_app = None
+        self._chat_lock = threading.Lock()
+        self._chat_inflight: dict[tuple[str, int], float] = {}
+        self._chat_recent: dict[tuple[str, int], float] = {}
         if gradio_module is None:
             import gradio as gradio_module
         self.gr = gradio_module
@@ -261,7 +407,7 @@ class ConnorGradioUI:
         return demo
 
     def _build_ui(self, gr):
-        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div class="connor-name">CONNOR</div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button></div></header><section class="connor-intro"><div class="connor-intro-copy"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p class="connor-tagline">Workplace support, grounded in your policies.</p></div><p class="connor-intro-aside">Ask about HR policies, your demo employee services, or IT support. CONNOR connects local policy retrieval and verified tools with guarded Cohere responses.</p></section></div>""")
+        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div class="connor-name">CONNOR</div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button></div></header><section class="connor-intro"><div class="connor-intro-copy"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p class="connor-tagline">Workplace support, grounded in your policies.</p></div><p class="connor-intro-aside"><b>CONNOR</b> — Conversational Operations Navigator for Needs, Onboarding &amp; Resolution. Ask about HR policies, your demo employee services, or IT support; CONNOR connects local policy retrieval and verified tools with grounded, locally generated responses.</p></section></div>""")
         with gr.Tabs():
             with gr.Tab("Text conversation"):
                 with gr.Column(elem_classes=["connor-panel", "connor-chat-panel"]):
@@ -272,11 +418,20 @@ class ConnorGradioUI:
                         send = gr.Button("Send", variant="primary", scale=1, elem_classes=["connor-primary"])
                     with gr.Row(elem_classes=["connor-examples"]):
                         gr.Markdown("Suggested: **How do I request annual leave?** · **What is my remaining leave balance?** · **What IT assets are assigned to me?**")
-                    conversation_meta = gr.HTML(value='<div class="connor-empty-source">Sources and agent activity will appear after a response.</div>')
+                    conversation_meta = gr.HTML(value='<div class="connor-empty-source">Sources and agent activity will appear after a response.</div>', elem_id="conversation_meta")
                     with gr.Accordion("Advanced response details", open=False):
                         details = gr.JSON(label="API metadata")
-                    send.click(self.chat_turn, inputs=[message, chatbot], outputs=[chatbot, message, conversation_meta, details])
-                    message.submit(self.chat_turn, inputs=[message, chatbot], outputs=[chatbot, message, conversation_meta, details])
+                    chat_outputs = [chatbot, message, conversation_meta, details]
+                    # Two-step chain: an instant status update gives a visible
+                    # loading state, then the guarded chat turn runs serialized
+                    # (one in-flight chat request per UI; duplicates suppressed
+                    # inside chat_turn before any API call is made).
+                    send.click(self._thinking_status, inputs=None, outputs=[conversation_meta], queue=False).then(
+                        self.chat_turn, inputs=[message, chatbot], outputs=chat_outputs,
+                        concurrency_limit=1, concurrency_id="connor-chat")
+                    message.submit(self._thinking_status, inputs=None, outputs=[conversation_meta], queue=False).then(
+                        self.chat_turn, inputs=[message, chatbot], outputs=chat_outputs,
+                        concurrency_limit=1, concurrency_id="connor-chat")
             with gr.Tab("Continuous voice"):
                 gr.HTML(self._voice_panel_html())
             with gr.Tab("Upload a recording"):
@@ -294,7 +449,7 @@ class ConnorGradioUI:
 
     @staticmethod
     def _voice_panel_html() -> str:
-        return """<section class="connor-shell"><div class="connor-panel"><div class="connor-voice-card"><div class="connor-voice-top"><div><div class="connor-voice-label">Hands-free conversation</div><div class="connor-caution">Audio stays on the local speech path; recognized text goes through CONNOR’s guarded policy and tool flow, with Cohere composing the response.</div></div><div id="connor-voice-status" class="connor-voice-status" data-state="ready" role="status" aria-live="polite">Ready · start when you are</div></div><canvas id="connor-voice-wave" class="connor-wave" aria-label="Live microphone waveform"></canvas><div class="connor-voice-actions"><button id="connor-voice-start" type="button">Start voice session</button><button id="connor-voice-end" type="button" disabled>End session</button></div><div id="connor-voice-log" class="connor-voice-log" aria-live="polite"></div><div class="connor-caution">Allow microphone access when prompted. Pause naturally at the end of each sentence; CONNOR will respond and then listen again. Speak while CONNOR is talking to interrupt playback.</div></div></div></section>"""
+        return """<section class="connor-shell"><div class="connor-panel"><div class="connor-voice-card"><div class="connor-voice-top"><div><div class="connor-voice-label">Hands-free conversation</div><div class="connor-caution">Audio stays on the local speech path; recognized text goes through CONNOR’s guarded policy and tool flow, with the local generator composing the response.</div></div><div id="connor-voice-status" class="connor-voice-status" data-state="ready" role="status" aria-live="polite">Ready · start when you are</div></div><canvas id="connor-voice-wave" class="connor-wave" aria-label="Live microphone waveform"></canvas><div class="connor-voice-actions"><button id="connor-voice-start" type="button">Start voice session</button><button id="connor-voice-end" type="button" disabled>End session</button></div><div id="connor-voice-log" class="connor-voice-log" aria-live="polite"></div><div class="connor-caution">Allow microphone access when prompted. Pause naturally at the end of each sentence; CONNOR will respond and then listen again. Speak while CONNOR is talking to interrupt playback.</div></div></div></section>"""
 
     def _install_voice_routes(self, live_app: Any | None = None):
         app = live_app or getattr(self.blocks, "app", None)
@@ -381,11 +536,43 @@ class ConnorGradioUI:
         current.append({"role": role, "content": content})
         return current
 
+    @staticmethod
+    def _thinking_status() -> str:
+        return ('<div class="connor-empty-source connor-thinking">CONNOR is thinking — '
+                'retrieving policy evidence and composing a grounded answer…</div>')
+
     def chat_turn(self, question: str | None, history: Any):
         if not isinstance(question, str) or not question.strip():
             return history or [], "", '<div class="connor-empty-source">Enter a question to start.</div>', {}
         prompt = question.strip()
-        transcript = self._append_history(history, "user", prompt)
+        current = [dict(item) for item in history if isinstance(item, dict) and item.get("role") in {"user", "assistant"}] if isinstance(history, list) else []
+        # Serialize chat work: an identical (question, history length) request
+        # that is in flight or finished moments ago is suppressed here so a
+        # double click/Enter never issues a second API call.
+        key = (prompt, len(current))
+        now = time.monotonic()
+        with self._chat_lock:
+            self._chat_inflight = {k: t for k, t in self._chat_inflight.items() if now - t < 300}
+            self._chat_recent = {k: t for k, t in self._chat_recent.items() if now - t < 4}
+            if self._chat_inflight or key in self._chat_recent:
+                status_html = ('<div class="connor-empty-source">Still processing your previous message — '
+                               'one request at a time.</div>')
+                # (any in-flight chat suppresses the next one: strict
+                # serialization of the single chat pipeline)
+                skip = getattr(self.gr, "skip", None)
+                if callable(skip):
+                    return skip(), skip(), status_html, skip()
+                return (history or []), "", status_html, {}
+            self._chat_inflight[key] = now
+        try:
+            return self._chat_turn_locked(prompt, current, history)
+        finally:
+            with self._chat_lock:
+                self._chat_inflight.pop(key, None)
+                self._chat_recent[key] = time.monotonic()
+
+    def _chat_turn_locked(self, prompt: str, current: list, history: Any):
+        transcript = self._append_history(current, "user", prompt)
         try:
             context = [{"role": item["role"], "content": str(item.get("content", ""))[:1000]} for item in (history if isinstance(history, list) else [])[-6:] if isinstance(item, dict) and item.get("role") in {"user", "assistant"}]
             response = self._post("/api/ask", json={"question": prompt, "context": context})

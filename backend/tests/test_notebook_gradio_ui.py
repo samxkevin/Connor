@@ -44,6 +44,22 @@ class FakeSession:
         return self.response
 
 
+class FakeEvent:
+    """Mimics Gradio's chainable event: click(...).then(...)"""
+
+    def __init__(self, fn, inputs, outputs, kwargs):
+        self.fn = fn
+        self.inputs = inputs
+        self.outputs = outputs
+        self.kwargs = kwargs
+        self.chained = []
+
+    def then(self, fn, inputs=None, outputs=None, **kwargs):
+        event = FakeEvent(fn, inputs, outputs, kwargs)
+        self.chained.append(event)
+        return event
+
+
 class Component:
     def __init__(self, *args, **kwargs):
         self.args = args
@@ -51,11 +67,15 @@ class Component:
         self.events = []
         FakeGradioRegistry.items.append(self)
 
-    def click(self, fn, inputs, outputs):
-        self.events.append((fn, inputs, outputs))
+    def click(self, fn, inputs=None, outputs=None, **kwargs):
+        event = FakeEvent(fn, inputs, outputs, kwargs)
+        self.events.append(event)
+        return event
 
-    def submit(self, fn, inputs, outputs):
-        self.events.append((fn, inputs, outputs))
+    def submit(self, fn, inputs=None, outputs=None, **kwargs):
+        event = FakeEvent(fn, inputs, outputs, kwargs)
+        self.events.append(event)
+        return event
 
 
 class Container(Component):
@@ -138,7 +158,8 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert 'data-connor-theme="light"' in ui.blocks.kwargs["css"]
     assert 'data-connor-theme="dark"' in ui.blocks.kwargs["css"]
     assert "prefers-color-scheme: dark" in ui.blocks.kwargs["js"]
-    assert "--bg:#050605" in ui.blocks.kwargs["css"]
+    assert "--bg:#000000" in ui.blocks.kwargs["css"]
+    assert "#050605" not in ui.blocks.kwargs["css"]
     assert "Roboto+Serif" in ui.blocks.kwargs["css"] and "Roboto+Mono" in ui.blocks.kwargs["css"]
     assert "#connor-atmosphere" in ui.blocks.kwargs["css"] and "--pointer-x" in ui.blocks.kwargs["css"]
     assert "font:400 clamp" in ui.blocks.kwargs["css"] and "font:800" not in ui.blocks.kwargs["css"]
@@ -151,6 +172,12 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert "Microphone permission is taking too long" in ui.blocks.kwargs["js"]
     assert "min-width:0" in ui.blocks.kwargs["css"] and "max-width" in ui.blocks.kwargs["css"]
     assert "/connor-voice/health" in ui.blocks.kwargs["js"]
+    # Freeze regression: theme-button writes must be guarded and the pointer
+    # gradient must live on a scoped glow layer (not documentElement).
+    assert "b.textContent!==text" in ui.blocks.kwargs["js"]
+    assert "connor-glow" in ui.blocks.kwargs["js"] and "connor-glow" in ui.blocks.kwargs["css"]
+    assert "prefers-reduced-motion" in ui.blocks.kwargs["js"]
+    assert "concurrency_id" not in str(ui.blocks.kwargs)  # wiring asserted below via events
     ui.close()
 
 
@@ -325,3 +352,38 @@ def test_loopback_api_url_validation(monkeypatch):
     assert local_api_url() == "http://127.0.0.1:8765"
     with pytest.raises(ValueError, match="loopback"):
         ConnorGradioUI("https://example.invalid", gradio_module=FakeGradio)
+
+
+def test_chat_events_are_chained_with_status_and_serialized():
+    ui = ConnorGradioUI(api_url="http://127.0.0.1:8124", gradio_module=FakeGradio)
+    buttons = [item for item in FakeGradioRegistry.items if getattr(item, "args", None) and item.args and item.args[0] == "Send"]
+    assert buttons, "Send button not found"
+    send = buttons[0]
+    assert send.events, "Send has no click events"
+    status_event = send.events[0]
+    assert status_event.fn == ui._thinking_status
+    assert status_event.kwargs.get("queue") is False
+    assert len(status_event.chained) == 1
+    chat_event = status_event.chained[0]
+    assert chat_event.fn == ui.chat_turn
+    assert chat_event.kwargs.get("concurrency_limit") == 1
+    assert chat_event.kwargs.get("concurrency_id") == "connor-chat"
+    textboxes = [item for item in FakeGradioRegistry.items if isinstance(item, Component) and item.kwargs.get("label") == "Message CONNOR"]
+    assert textboxes and textboxes[0].events
+    submit_status = textboxes[0].events[0]
+    assert submit_status.fn == ui._thinking_status
+    assert submit_status.chained and submit_status.chained[0].fn == ui.chat_turn
+    assert submit_status.chained[0].kwargs.get("concurrency_id") == "connor-chat"
+
+
+def test_duplicate_chat_requests_are_suppressed_before_any_api_call():
+    ui = ConnorGradioUI(api_url="http://127.0.0.1:8124", gradio_module=FakeGradio, session=FakeSession())
+    first_history, _p, _c, _d = ui.chat_turn("How do I request annual leave?", [])
+    assert ui.session.calls, "first request must reach the API"
+    api_calls = len(ui.session.calls)
+    second = ui.chat_turn("How do I request annual leave?", [])
+    assert len(ui.session.calls) == api_calls, "duplicate must not issue a second API call"
+    assert "Still processing" in second[2]
+    # A changed history length is a distinct key and must run normally.
+    third_history, _p, _c, _d = ui.chat_turn("How do I request annual leave?", first_history)
+    assert len(ui.session.calls) == api_calls + 1
