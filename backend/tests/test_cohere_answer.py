@@ -45,14 +45,14 @@ def test_cohere_request_redacts_pii_from_question_and_passages(monkeypatch):
     assert "alice@example.com" not in sent and "[REDACTED EMAIL]" in sent
 
 
-def test_agent_selects_remote_only_when_server_key_is_configured(monkeypatch):
+def test_agent_always_uses_cohere_and_has_no_local_llm_fallback(monkeypatch):
     from app.agent import workflow
-    monkeypatch.delenv("COHERE_API_KEY", raising=False)
-    monkeypatch.setattr("app.providers.local_llm.generate_policy_answer", lambda q, e: "local deterministic answer")
-    assert workflow._llm_answer("question", []) == "local deterministic answer"
     monkeypatch.setenv("COHERE_API_KEY", "dummy-secret")
-    monkeypatch.setattr(cohere_answer, "generate_policy_answer", lambda q, e: "optional remote answer")
-    assert workflow._llm_answer("question", []) == "optional remote answer"
+    monkeypatch.setattr(cohere_answer, "generate_policy_answer", lambda q, e: "Cohere answer")
+    assert workflow._llm_answer("question", []) == "Cohere answer"
+    monkeypatch.delenv("COHERE_API_KEY", raising=False)
+    # Provider owns configuration validation; workflow never swaps generators.
+    assert workflow._llm_answer("question", []) == "Cohere answer"
 
 
 def test_cohere_key_is_required_and_provider_errors_are_sanitized(monkeypatch):

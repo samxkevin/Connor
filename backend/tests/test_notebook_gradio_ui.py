@@ -126,7 +126,7 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     tabs = [item for item in components if isinstance(item, Container) and item.args]
     labels = [tab.args[0] for tab in tabs if tab.args[0] in {"Text conversation", "Continuous voice", "Upload a recording"}]
     assert labels == ["Text conversation", "Continuous voice", "Upload a recording"]
-    chatbots = [item for item in components if isinstance(item, Component) and item.kwargs.get("height") == 410]
+    chatbots = [item for item in components if isinstance(item, Component) and item.kwargs.get("height") == 560]
     assert chatbots and "messages" == chatbots[0].kwargs["type"]
     html_blocks = [item for item in components if isinstance(item, Component) and item.args and isinstance(item.args[0], str)]
     voice_markup = next(item.args[0] for item in html_blocks if "connor-voice-start" in item.args[0])
@@ -137,9 +137,12 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert 'data-connor-theme="light"' in ui.blocks.kwargs["css"]
     assert 'data-connor-theme="dark"' in ui.blocks.kwargs["css"]
     assert "prefers-color-scheme: dark" in ui.blocks.kwargs["js"]
-    assert "--bg:#000000" in ui.blocks.kwargs["css"]
-    assert "Roboto+Serif" in ui.blocks.kwargs["css"] and "connor-aurora" in ui.blocks.kwargs["css"]
-    assert "max-width:1500px" in ui.blocks.kwargs["css"] and "min-width:0" in ui.blocks.kwargs["css"]
+    assert "--bg:#050605" in ui.blocks.kwargs["css"]
+    assert "Roboto+Serif" in ui.blocks.kwargs["css"] and "Roboto+Mono" in ui.blocks.kwargs["css"]
+    assert "#connor-atmosphere" in ui.blocks.kwargs["css"] and "--pointer-x" in ui.blocks.kwargs["css"]
+    assert "font:400 clamp" in ui.blocks.kwargs["css"] and "font:800" not in ui.blocks.kwargs["css"]
+    assert "footer" in ui.blocks.kwargs["css"]
+    assert "min-width:0" in ui.blocks.kwargs["css"] and "max-width" in ui.blocks.kwargs["css"]
     assert "/connor-voice/health" in ui.blocks.kwargs["js"]
     ui.close()
 
@@ -283,14 +286,26 @@ def test_api_json_and_audio_payload_validation():
     ui.close()
 
 
-def test_launch_is_loopback_nonshared_and_reexecution_closes_previous_server(monkeypatch):
+def test_launch_is_loopback_and_registers_live_routes_after_gradio_recreates_app(monkeypatch):
     monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
+    order = []
+    original_launch = FakeBlocks.launch
+    original_install = ConnorGradioUI._install_voice_routes
+    def observed_launch(self, **kwargs):
+        order.append(("launch", self.app if hasattr(self, "app") else None))
+        return original_launch(self, **kwargs)
+    def observed_install(self):
+        order.append(("install", self.blocks.launch_args is not None))
+        return original_install(self)
+    monkeypatch.setattr(FakeBlocks, "launch", observed_launch)
+    monkeypatch.setattr(ConnorGradioUI, "_install_voice_routes", observed_install)
     first = ui_module.launch_notebook_ui(gradio_module=FakeGradio)
+    assert order[0][0] == "launch" and order[1] == ("install", True)
     first_blocks = FakeBlocks.instances[-1]
     assert isinstance(first, FakeBlocks)
     assert first_blocks.launch_args == {
         "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": None,
-        "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
+        "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False, "show_api": False,
     }
     second = ui_module.launch_notebook_ui(gradio_module=FakeGradio)
     assert isinstance(second, FakeBlocks)

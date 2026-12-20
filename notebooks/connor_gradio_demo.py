@@ -30,50 +30,85 @@ _ACTIVE_UI: "ConnorGradioUI | None" = None
 _LAUNCH_LOCK = threading.RLock()
 
 CSS = r"""
-@import url('https://fonts.googleapis.com/css2?family=Roboto+Serif:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700;8..144,800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600&family=Roboto+Serif:opsz,wght@8..144,400;8..144,500;8..144,600&display=swap');
 :root, html[data-connor-theme="light"] {
-  color-scheme: light; --bg:#edf3f6; --surface:rgba(255,255,255,.88); --surface-solid:#fff;
-  --surface-2:#f4f7f8; --ink:#172a35; --muted:#627783; --line:#d9e4e8;
-  --accent:#137c78; --accent-2:#62bca9; --glow:rgba(38,158,145,.16); --user:#e1f2ef;
-  --shadow:0 18px 54px rgba(34,64,74,.10); --danger:#a33e42; --good:#247b5c;
+  color-scheme:light; --bg:#f7f8f6; --surface:rgba(255,255,255,.89); --surface-solid:#fff;
+  --surface-2:#eef0ee; --ink:#171b19; --muted:#68706c; --line:#d8ddda;
+  --accent:#147e68; --accent-soft:rgba(20,126,104,.12); --user:#e9efec;
+  --shadow:0 26px 90px rgba(30,42,36,.09); --danger:#a03e42; --good:#147e68;
 }
 html[data-connor-theme="dark"] {
-  color-scheme: dark; --bg:#000000; --surface:rgba(8,10,11,.91); --surface-solid:#080a0b;
-  --surface-2:#101314; --ink:#f4f1ed; --muted:#aaa6a0; --line:#282a2a;
-  --accent:#9ad8c9; --accent-2:#c0eadc; --glow:rgba(93,206,177,.18); --user:#14201e;
-  --shadow:0 22px 80px rgba(0,0,0,.52); --danger:#ff9b96; --good:#8ee0ad;
+  color-scheme:dark; --bg:#050605; --surface:rgba(15,17,16,.91); --surface-solid:#101211;
+  --surface-2:#171a18; --ink:#f1f3f0; --muted:#a3aaa5; --line:#2a302c;
+  --accent:#5ec9a9; --accent-soft:rgba(94,201,169,.15); --user:#18231f;
+  --shadow:0 30px 100px rgba(0,0,0,.52); --danger:#ff9d96; --good:#76d9b4;
 }
-body, .gradio-container { background:var(--bg)!important; color:var(--ink)!important; font-family:'Roboto Serif',Georgia,serif!important; }
-body { background-image:radial-gradient(ellipse at 18% 0%,rgba(66,175,151,.17),transparent 31%),radial-gradient(ellipse at 83% 18%,rgba(78,113,208,.13),transparent 29%),radial-gradient(ellipse at 48% 82%,rgba(190,130,74,.09),transparent 34%),linear-gradient(135deg,transparent 49.8%,rgba(135,159,166,.055) 50%,transparent 50.2%)!important; background-size:auto,auto,auto,36px 36px!important; background-attachment:fixed!important; }
-.gradio-container { width:100%!important; max-width:1500px!important; margin:0 auto!important; padding:clamp(12px,2.5vw,34px)!important; overflow-x:hidden!important; background:transparent!important; position:relative; z-index:1; }
-body:before { content:''; position:fixed; inset:-20%; z-index:0; pointer-events:none; background:radial-gradient(ellipse at 20% 22%,rgba(49,192,154,.16),transparent 26%),radial-gradient(ellipse at 76% 31%,rgba(85,104,224,.14),transparent 25%),radial-gradient(ellipse at 56% 75%,rgba(226,150,83,.09),transparent 27%); filter:blur(38px); animation:connor-aurora 24s ease-in-out infinite alternate; }
-@keyframes connor-aurora { from{transform:translate3d(-2%,1%,0) scale(.98)} to{transform:translate3d(3%,-2%,0) scale(1.05)} }
-@media(prefers-reduced-motion:reduce){body:before{animation:none}}
-.gradio-container * { font-family:'Roboto Serif',Georgia,serif; box-sizing:border-box; }
-.gradio-container > .main, .gradio-container .main, .gradio-container .wrap, .gradio-container .tabs, .gradio-container .tabitem { width:100%!important; max-width:100%!important; min-width:0!important; }
-.connor-shell { width:100%;max-width:1380px;margin:0 auto; }
-.connor-nav { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;border:1px solid var(--line);border-radius:22px;background:var(--surface);backdrop-filter:blur(18px);box-shadow:var(--shadow); }
-.connor-brand {display:flex;align-items:center;gap:12px}.connor-mark {width:40px;height:40px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(140deg,#147c78,#69bfa9);font:800 15px 'Roboto Serif',Georgia,serif;box-shadow:0 8px 24px var(--glow)}
-.connor-name {font:800 18px 'Roboto Serif',Georgia,serif;letter-spacing:-.035em;color:var(--ink)}.connor-sub {font-size:12px;color:var(--muted);margin-top:2px}.connor-nav-right {display:flex;align-items:center;gap:12px}.connor-live {font-size:12px;color:var(--good);display:flex;align-items:center;gap:7px}.connor-live:before {content:'';width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 0 4px var(--glow)}
-#connor-theme-toggle,.connor-control {border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:12px;padding:10px 13px;font-weight:700;cursor:pointer}
-.connor-intro {padding:34px 8px 20px}.connor-eyebrow {font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--accent);font-weight:800}.connor-intro h1 {font:800 clamp(27px,4vw,40px) 'Roboto Serif',Georgia,serif;letter-spacing:-.05em;margin:9px 0;color:var(--ink)}.connor-intro p {color:var(--muted);max-width:700px;font-size:15px;line-height:1.65;margin:0}
-.connor-panel {border:1px solid var(--line)!important;border-radius:22px!important;background:var(--surface)!important;box-shadow:var(--shadow)!important;backdrop-filter:blur(14px);padding:18px!important}
-.connor-chatbot {border:0!important;background:transparent!important}.connor-chatbot [data-testid="bot"] {background:var(--surface-2)!important;border:1px solid var(--line)!important;border-radius:18px!important;color:var(--ink)!important}.connor-chatbot [data-testid="user"] {background:var(--user)!important;border:1px solid var(--line)!important;border-radius:18px!important;color:var(--ink)!important}
-.connor-composer textarea,.connor-composer input {background:var(--surface-solid)!important;border:1px solid var(--line)!important;color:var(--ink)!important;border-radius:15px!important}.connor-primary button {background:linear-gradient(120deg,#147c78,#43a78f)!important;color:white!important;border:0!important;border-radius:14px!important;font-weight:800!important;min-height:48px}.connor-secondary button {border-radius:13px!important;border:1px solid var(--line)!important;background:var(--surface-2)!important;color:var(--ink)!important}
-.connor-section-title {font:700 15px 'Roboto Serif',Georgia,serif;color:var(--ink);margin:4px 0 10px}.connor-source-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.connor-source-card {border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:13px}.connor-source-title {font-weight:800;color:var(--ink);font-size:13px}.connor-source-meta {color:var(--muted);font-size:12px;line-height:1.5;margin-top:5px}.connor-pill {display:inline-flex;border-radius:99px;padding:4px 9px;background:var(--glow);color:var(--accent);font-size:11px;font-weight:800;margin-right:5px}.connor-tools {color:var(--muted);font-size:13px;margin-top:10px}.connor-empty-source {color:var(--muted);font-size:13px}
-.connor-examples {color:var(--muted);font-size:12px;line-height:1.6}.connor-voice-card {max-width:720px;margin:0 auto;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--surface-2)}.connor-voice-top {display:flex;justify-content:space-between;align-items:center;gap:12px}.connor-voice-label {font:700 15px 'Roboto Serif',Georgia,serif;color:var(--ink)}.connor-voice-status {font-size:12px;color:var(--muted);max-width:55%;overflow-wrap:anywhere;text-align:right}.connor-voice-status[data-state="listening"],.connor-voice-status[data-state="speaking"] {color:var(--good)}.connor-wave {width:100%;height:90px;display:block;margin:18px 0;border-radius:14px;background:linear-gradient(120deg,var(--glow),transparent)}.connor-voice-actions {display:flex;gap:10px;justify-content:center}.connor-voice-actions button {border-radius:13px;border:1px solid var(--line);padding:11px 18px;background:var(--surface-solid);color:var(--ink);font-weight:800;cursor:pointer}.connor-voice-actions #connor-voice-start {background:linear-gradient(120deg,#147c78,#43a78f);color:white;border:0}.connor-voice-actions button:disabled {opacity:.48;cursor:not-allowed}.connor-voice-log {margin-top:16px;max-height:280px;overflow:auto;display:grid;gap:9px}.connor-voice-line {padding:11px 13px;border-radius:13px;background:var(--surface);border:1px solid var(--line);color:var(--ink);white-space:pre-wrap;line-height:1.5;font-size:13px}.connor-voice-line small {display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.09em;margin-bottom:4px}.connor-voice-error {color:var(--danger)!important}.connor-caution {font-size:12px;color:var(--muted);line-height:1.5;margin-top:12px}
-footer {color:var(--muted)!important}
-@media(max-width:700px){.gradio-container{padding:10px!important}.connor-nav{padding:14px;border-radius:17px}.connor-sub{display:none}.connor-intro{padding:25px 3px 16px}.connor-panel{padding:12px!important}.connor-voice-card{padding:13px}.connor-voice-top{align-items:flex-start;flex-direction:column}.connor-voice-status{max-width:100%;text-align:left}.connor-nav-right{gap:8px}.connor-live{display:none}}
+html,body { min-height:100%; background:var(--bg)!important; color:var(--ink)!important; }
+body { margin:0; font-family:'Roboto Serif',Georgia,serif!important; background-image:radial-gradient(600px circle at var(--pointer-x,50%) var(--pointer-y,40%),var(--accent-soft),transparent 72%),radial-gradient(ellipse at 8% 2%,rgba(116,128,121,.08),transparent 26%); background-attachment:fixed!important; }
+#connor-atmosphere { position:fixed; inset:0; z-index:0; width:100vw; height:100vh; pointer-events:none; opacity:.36; }
+.gradio-container { position:relative; z-index:1; width:100%!important; max-width:none!important; margin:0!important; padding:clamp(14px,2.4vw,38px)!important; overflow-x:hidden!important; background:transparent!important; color:var(--ink)!important; font-family:'Roboto Serif',Georgia,serif!important; }
+.gradio-container * { box-sizing:border-box; font-family:'Roboto Serif',Georgia,serif; font-weight:400; }
+.gradio-container > .main,.gradio-container .main,.gradio-container .wrap,.gradio-container .tabs,.gradio-container .tabitem { width:100%!important; max-width:100%!important; min-width:0!important; }
+.gradio-container h1,.gradio-container h2,.gradio-container h3,.gradio-container strong,.gradio-container b { font-weight:400!important; }
+footer,.built-with,.built-with-gradio,[class*="built-with"],#settings,[aria-label="Settings"],button[title="Settings"] { display:none!important; }
+.connor-shell { width:100%; max-width:1760px; margin:0 auto; }
+.connor-nav { display:flex; align-items:center; justify-content:space-between; min-height:78px; gap:18px; padding:16px 4px 22px; border-bottom:1px solid var(--line); }
+.connor-brand { display:flex; align-items:center; gap:14px; }
+.connor-mark { width:44px; height:44px; display:grid; place-items:center; border:1px solid var(--line); color:var(--accent); background:var(--surface); font:500 18px 'Roboto Mono',monospace; letter-spacing:-.08em; }
+.connor-name { font:400 19px 'Roboto Serif',Georgia,serif; letter-spacing:.12em; color:var(--ink); }
+.connor-sub { margin-top:4px; font:400 10px 'Roboto Mono',monospace; letter-spacing:.09em; color:var(--muted); text-transform:uppercase; }
+.connor-nav-right { display:flex; align-items:center; gap:10px; }
+#connor-theme-toggle { position:fixed; z-index:90; top:17px; right:20px; width:38px; height:38px; padding:0; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); box-shadow:0 6px 24px rgba(0,0,0,.12); font:500 17px 'Roboto Mono',monospace; cursor:pointer; backdrop-filter:blur(12px); }
+#connor-theme-toggle:hover { border-color:var(--accent); color:var(--accent); }
+.connor-intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,420px); align-items:end; gap:36px; padding:clamp(36px,6vw,82px) 0 30px; }
+.connor-eyebrow,.connor-kicker { color:var(--accent); font:500 10px 'Roboto Mono',monospace; letter-spacing:.16em; text-transform:uppercase; }
+.connor-intro h1 { max-width:1000px; margin:12px 0 0; color:var(--ink); font:400 clamp(36px,6.3vw,82px)/1.02 'Roboto Serif',Georgia,serif; letter-spacing:-.055em; }
+.connor-intro p { max-width:420px; margin:0 0 5px; color:var(--muted); font:400 13px/1.8 'Roboto Mono',monospace; }
+.connor-panel { width:100%; border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface)!important; box-shadow:var(--shadow)!important; backdrop-filter:blur(18px); padding:clamp(14px,2.2vw,30px)!important; }
+.connor-chatbot { min-height:430px; border:0!important; background:transparent!important; }
+.connor-chatbot [data-testid="bot"] { border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface-2)!important; color:var(--ink)!important; }
+.connor-chatbot [data-testid="user"] { border:1px solid var(--line)!important; border-radius:2px!important; background:var(--user)!important; color:var(--ink)!important; }
+.connor-composer textarea,.connor-composer input { border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface-solid)!important; color:var(--ink)!important; font:400 14px 'Roboto Serif',Georgia,serif!important; }
+.connor-primary button { min-height:48px; border:1px solid var(--accent)!important; border-radius:2px!important; background:var(--accent)!important; color:#07100d!important; font:500 11px 'Roboto Mono',monospace!important; letter-spacing:.08em; text-transform:uppercase; }
+.connor-secondary button { border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface-2)!important; color:var(--ink)!important; font:500 11px 'Roboto Mono',monospace!important; }
+.connor-section-title { margin:4px 0 12px; color:var(--ink); font:400 18px 'Roboto Serif',Georgia,serif; }
+.connor-source-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.connor-source-card { border:1px solid var(--line); background:var(--surface-2); padding:16px; }
+.connor-source-title { color:var(--ink); font:400 15px 'Roboto Serif',Georgia,serif; }
+.connor-source-meta,.connor-tools,.connor-empty-source { margin-top:7px; color:var(--muted); font:400 10px/1.7 'Roboto Mono',monospace; overflow-wrap:anywhere; }
+.connor-pill { display:inline-flex; margin:0 6px 6px 0; border:1px solid var(--line); padding:5px 8px; color:var(--accent); font:400 9px 'Roboto Mono',monospace; letter-spacing:.06em; text-transform:uppercase; }
+.connor-examples { color:var(--muted); font:400 10px/1.7 'Roboto Mono',monospace; }
+.connor-voice-card { width:100%; max-width:1200px; margin:0 auto; padding:clamp(18px,3vw,42px); border:1px solid var(--line); background:var(--surface-2); }
+.connor-voice-top { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+.connor-voice-label { color:var(--ink); font:400 clamp(22px,3vw,34px) 'Roboto Serif',Georgia,serif; }
+.connor-voice-status { max-width:48%; color:var(--muted); font:400 10px/1.7 'Roboto Mono',monospace; text-align:right; overflow-wrap:anywhere; }
+.connor-voice-status[data-state="listening"],.connor-voice-status[data-state="speaking"] { color:var(--good); }
+.connor-wave { width:100%; height:130px; display:block; margin:24px 0; border:1px solid var(--line); background:linear-gradient(90deg,var(--accent-soft),transparent 75%); }
+.connor-voice-actions { display:flex; justify-content:flex-start; gap:10px; }
+.connor-voice-actions button { padding:12px 20px; border:1px solid var(--line); border-radius:2px; background:var(--surface-solid); color:var(--ink); font:500 10px 'Roboto Mono',monospace; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
+.connor-voice-actions #connor-voice-start { border-color:var(--accent); background:var(--accent); color:#06100c; }
+.connor-voice-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.connor-voice-log { margin-top:24px; max-height:340px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+.connor-voice-line { padding:14px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:400 13px/1.65 'Roboto Serif',Georgia,serif; white-space:pre-wrap; overflow-wrap:anywhere; }
+.connor-voice-line small { display:block; margin-bottom:7px; color:var(--accent); font:400 9px 'Roboto Mono',monospace; letter-spacing:.12em; text-transform:uppercase; }
+.connor-voice-error { color:var(--danger)!important; }
+.connor-caution { max-width:760px; margin-top:16px; color:var(--muted); font:400 10px/1.7 'Roboto Mono',monospace; }
+@media(max-width:760px){.gradio-container{padding:12px!important}.connor-nav{padding:10px 0 18px}.connor-sub{max-width:240px;font-size:8px}.connor-intro{grid-template-columns:1fr;gap:18px;padding:42px 0 24px}.connor-intro h1{font-size:clamp(38px,12vw,62px)}.connor-intro p{max-width:560px}.connor-panel{padding:12px!important}.connor-voice-top{flex-direction:column}.connor-voice-status{max-width:100%;text-align:left}.connor-voice-actions{flex-wrap:wrap}.connor-wave{height:100px}#connor-theme-toggle{top:11px;right:12px;width:34px;height:34px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 """
 
 APP_JS = r"""
 () => {
-  const root=document.documentElement, key='connor-theme-v1';
-  const applyTheme=(v)=>{root.dataset.connorTheme=v;const b=document.getElementById('connor-theme-toggle');if(b)b.textContent=v==='dark'?'☼ Light mode':'☾ Dark mode';};
-  const saved=localStorage.getItem(key);applyTheme(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
-  const bindTheme=()=>{const b=document.getElementById('connor-theme-toggle');if(b&&!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>{const v=root.dataset.connorTheme==='dark'?'light':'dark';localStorage.setItem(key,v);applyTheme(v);});}};
+  const root=document.documentElement, key='connor-theme-v2';
   const C=window.__connorVoice||(window.__connorVoice={});
   const byId=(id)=>document.getElementById(id);
+  const applyTheme=(v)=>{root.dataset.connorTheme=v;try{localStorage.setItem(key,v);}catch(e){}const b=byId('connor-theme-toggle');if(b){b.textContent=v==='dark'?'◐':'◑';b.title=v==='dark'?'Switch to light appearance':'Switch to dark appearance';b.setAttribute('aria-label',b.title);}drawAtmosphere();};
+  let savedTheme='';try{savedTheme=localStorage.getItem(key)||'';}catch(e){}
+  applyTheme(savedTheme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  const bindTheme=()=>{const b=byId('connor-theme-toggle');if(b){b.textContent=root.dataset.connorTheme==='dark'?'◐':'◑';b.title=root.dataset.connorTheme==='dark'?'Switch to light appearance':'Switch to dark appearance';b.setAttribute('aria-label',b.title);if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>applyTheme(root.dataset.connorTheme==='dark'?'light':'dark'));}}};
+  function drawAtmosphere(){if(!C.ambientCtx||!C.ambientCanvas)return;const canvas=C.ambientCanvas,ctx=C.ambientCtx,w=canvas.width=window.innerWidth,h=canvas.height=window.innerHeight;ctx.clearRect(0,0,w,h);const accent=getComputedStyle(root).getPropertyValue('--accent').trim()||'#55c9a7';const step=Math.max(64,Math.min(92,w/14));const points=[];for(let y=step*.5;y<h+step;y+=step){for(let x=step*.5;x<w+step;x+=step){const bx=x+Math.sin(x*.018+y*.011)*8,by=y+Math.cos(x*.012-y*.02)*7,dx=bx-(C.pointerX??w*.5),dy=by-(C.pointerY??h*.42),dist=Math.sqrt(dx*dx+dy*dy),push=dist<280?(1-dist/280)*24:0;points.push([bx+(dist?dx/dist*push:0),by+(dist?dy/dist*push:0)]);}}ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.globalAlpha=root.dataset.connorTheme==='dark'?.12:.09;for(let i=0;i<points.length;i++){for(let j=i+1;j<points.length;j++){const dx=points[i][0]-points[j][0],dy=points[i][1]-points[j][1];if(dx*dx+dy*dy<step*step*1.65){ctx.beginPath();ctx.moveTo(points[i][0],points[i][1]);ctx.lineTo(points[j][0],points[j][1]);ctx.stroke();}}}ctx.fillStyle=accent;ctx.globalAlpha=root.dataset.connorTheme==='dark'?.42:.34;for(const p of points){ctx.beginPath();ctx.arc(p[0],p[1],1.25,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+  function initAtmosphere(){if(C.ambientCanvas)return;const canvas=document.createElement('canvas');canvas.id='connor-atmosphere';canvas.setAttribute('aria-hidden','true');document.body.prepend(canvas);C.ambientCanvas=canvas;C.ambientCtx=canvas.getContext('2d',{alpha:true});if(!C.ambientCtx)return;const move=e=>{C.pointerX=e.clientX;C.pointerY=e.clientY;root.style.setProperty('--pointer-x',(e.clientX/window.innerWidth*100)+'%');root.style.setProperty('--pointer-y',(e.clientY/window.innerHeight*100)+'%');drawAtmosphere();};window.addEventListener('pointermove',move,{passive:true});window.addEventListener('resize',drawAtmosphere,{passive:true});drawAtmosphere();}
+  initAtmosphere();
   function status(text,state){const e=byId('connor-voice-status');if(e){e.textContent=text;e.dataset.state=state||'ready';}}
   function appendLine(who,text){const box=byId('connor-voice-log');if(!box)return;const row=document.createElement('div');row.className='connor-voice-line';const label=document.createElement('small');label.textContent=who;const body=document.createElement('div');body.textContent=text;row.append(label,body);box.appendChild(row);box.scrollTop=box.scrollHeight;}
   function stopPlayback(){if(C.audio){try{C.audio.pause();C.audio.currentTime=0;C.audio.src='';}catch(e){}C.audio=null;}if(C.audioUrl){URL.revokeObjectURL(C.audioUrl);C.audioUrl=null;}}
@@ -152,13 +187,13 @@ class ConnorGradioUI:
         self.api_url = _validate_api_url(api_url or local_api_url())
         self.session = session
         self.voice_store = None
+        self._voice_routes_app = None
         if gradio_module is None:
             import gradio as gradio_module
         self.gr = gradio_module
         self._audio_temp = tempfile.TemporaryDirectory(prefix="connor-gradio-audio-", dir=audio_directory)
         self._audio_path: Path | None = None
         self.blocks = self._build()
-        self._install_voice_routes()
 
     def _build(self):
         gr = self.gr
@@ -172,11 +207,11 @@ class ConnorGradioUI:
         return demo
 
     def _build_ui(self, gr):
-        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div><div class="connor-name">CONNOR</div><div class="connor-sub">Workplace support, grounded in your policies</div></div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button">Theme</button></div></header><section class="connor-intro"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p>Ask about HR policies, your demo employee services, or IT support. Answers are routed through CONNOR’s guarded local agent, with sources and real tool activity shown below.</p></section></div>""")
+        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div><div class="connor-name">CONNOR</div><div class="connor-sub">Workplace support, grounded in your policies</div></div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button></div></header><section class="connor-intro"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p>Ask about HR policies, your demo employee services, or IT support. Answers are routed through CONNOR’s guarded agent with Cohere response generation, local policy retrieval, and verified tool activity.</p></section></div>""")
         with gr.Tabs():
             with gr.Tab("Text conversation"):
                 with gr.Column(elem_classes=["connor-panel"]):
-                    chatbot = gr.Chatbot(type="messages", height=410, show_label=False,
+                    chatbot = gr.Chatbot(type="messages", height=560, show_label=False,
                                          elem_classes=["connor-chatbot"], placeholder="<strong>Start with a question</strong><br>Try annual leave, your leave balance, or assigned IT assets.")
                     with gr.Row():
                         message = gr.Textbox(label="Message CONNOR", placeholder="How do I request annual leave?", lines=2, scale=8, elem_classes=["connor-composer"], container=True)
@@ -205,17 +240,22 @@ class ConnorGradioUI:
 
     @staticmethod
     def _voice_panel_html() -> str:
-        return """<section class="connor-shell"><div class="connor-panel"><div class="connor-voice-card"><div class="connor-voice-top"><div><div class="connor-voice-label">Hands-free conversation</div><div class="connor-caution">Microphone audio is processed locally by the existing speech adapters and guarded CONNOR API.</div></div><div id="connor-voice-status" class="connor-voice-status" data-state="ready" role="status" aria-live="polite">Ready · start when you are</div></div><canvas id="connor-voice-wave" class="connor-wave" aria-label="Live microphone waveform"></canvas><div class="connor-voice-actions"><button id="connor-voice-start" type="button">Start voice session</button><button id="connor-voice-end" type="button" disabled>End session</button></div><div id="connor-voice-log" class="connor-voice-log" aria-live="polite"></div><div class="connor-caution">Allow microphone access when prompted. Pause naturally at the end of each sentence; CONNOR will respond and then listen again. Speak while CONNOR is talking to interrupt playback.</div></div></div></section>"""
+        return """<section class="connor-shell"><div class="connor-panel"><div class="connor-voice-card"><div class="connor-voice-top"><div><div class="connor-voice-label">Hands-free conversation</div><div class="connor-caution">Audio stays on the local speech path; recognized text goes through CONNOR’s guarded policy and tool flow, with Cohere composing the response.</div></div><div id="connor-voice-status" class="connor-voice-status" data-state="ready" role="status" aria-live="polite">Ready · start when you are</div></div><canvas id="connor-voice-wave" class="connor-wave" aria-label="Live microphone waveform"></canvas><div class="connor-voice-actions"><button id="connor-voice-start" type="button">Start voice session</button><button id="connor-voice-end" type="button" disabled>End session</button></div><div id="connor-voice-log" class="connor-voice-log" aria-live="polite"></div><div class="connor-caution">Allow microphone access when prompted. Pause naturally at the end of each sentence; CONNOR will respond and then listen again. Speak while CONNOR is talking to interrupt playback.</div></div></div></section>"""
 
-    def _install_voice_routes(self):
-        app = getattr(self.blocks, "app", None)
+    def _install_voice_routes(self, live_app: Any | None = None):
+        app = live_app or getattr(self.blocks, "app", None)
         if app is None or not hasattr(app, "add_api_route"):
             return
         from fastapi import Request, HTTPException
         from fastapi.responses import JSONResponse
         from notebooks.voice_sessions import VoiceSessionStore, MAX_RAW_AUDIO_BYTES
 
+        if self._voice_routes_app is app:
+            return
+        if self.voice_store is not None:
+            self.voice_store.close()
         self.voice_store = VoiceSessionStore(turn_handler=self._voice_turn)
+        self._voice_routes_app = app
 
         async def voice_health():
             routes = [getattr(route, "path", "") for route in app.routes]
@@ -413,10 +453,32 @@ class ConnorGradioUI:
                 raise ValueError("GRADIO_SERVER_PORT must be between 1 and 65535")
         else:
             port = None
-        return self.blocks.launch(
-            inline=True, share=True, server_name="127.0.0.1", server_port=port,
-            prevent_thread_lock=True, show_error=True, debug=True, quiet=False,
-        )
+        # In Gradio 5.x, Blocks.__exit__ creates an app, then launch() replaces
+        # it with a fresh FastAPI app immediately before serving. Hook that
+        # factory so routes are present on the exact app the share tunnel serves.
+        launch_kwargs = {
+            "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": port,
+            "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
+            "show_api": False,
+        }
+        try:
+            from gradio.routes import App
+        except ImportError:
+            # Lightweight test doubles without Gradio installed.
+            result = self.blocks.launch(**launch_kwargs)
+            self._install_voice_routes()
+            return result
+        original_create_app = App.create_app
+        def create_live_app(blocks, *args, **kwargs):
+            live_app = original_create_app(blocks, *args, **kwargs)
+            if blocks is self.blocks:
+                self._install_voice_routes(live_app)
+            return live_app
+        App.create_app = staticmethod(create_live_app)
+        try:
+            return self.blocks.launch(**launch_kwargs)
+        finally:
+            App.create_app = staticmethod(original_create_app)
 
     def close(self) -> None:
         self._clear_audio()

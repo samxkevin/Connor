@@ -8,15 +8,15 @@ The primary demonstration runs all required components inside one interactive Ju
 - A separate MCP Streamable HTTP server process.
 - FastAPI and the existing LangGraph workflow.
 - Local sentence-transformer embeddings and policy retrieval.
-- Local instruction-tuned LLM inference.
+- Cohere answer generation through the existing guarded workflow; credentials remain server-side.
 - Local speech recognition and synthesis.
 - A notebook-embedded Gradio Blocks interface, with UI callbacks running in the notebook kernel and making requests only to the loopback API.
 
-The notebook manages process startup, readiness checks, logs, and cleanup. Internal application service listeners use loopback addresses. PostgreSQL and MCP are not exposed as public services. The user-facing Gradio app uses Gradio's temporary HTTPS share tunnel to provide an externally accessible UI link; its same-origin voice routes proxy only to the local guarded API. An optional Cohere answer-composition integration is selected only when the server-side `COHERE_API_KEY` environment variable is present; otherwise answer generation remains local. Remote requests contain PII-redacted questions and retrieved policy excerpts and remain subject to CONNOR's grounding and citation validation. No hosted database or Docker daemon is used.
+The notebook manages process startup, readiness checks, logs, and cleanup. Internal application service listeners use loopback addresses. PostgreSQL and MCP are not exposed as public services. The user-facing Gradio app uses Gradio's temporary HTTPS share tunnel to provide an externally accessible UI link; its same-origin voice routes proxy only to the local guarded API. Cohere is the required answer-composition provider. The server-side `COHERE_API_KEY` is mandatory and requests include only PII-redacted questions and retrieved policy excerpts. Responses remain subject to CONNOR's grounding, citation, refusal and output-redaction checks; there is no local LLM fallback. No hosted database or Docker daemon is used.
 
 ## Request paths
 
-**Text policy request:** inline Gradio text tab → Python callback in the notebook kernel → `POST /api/ask` on configured loopback FastAPI → request validation → existing LangGraph validation/injection/scope checks → local sentence-transformer embedding → PostgreSQL/pgvector cosine retrieval → retrieved-source screening and conflict checks → configured answer generation (local greedy model by default; optional Cohere with temperature 0/fixed seed) → answer-grounding and citation checks → PII redaction → Gradio renders answer/citations/details.
+**Text policy request:** inline Gradio text tab → Python callback in the notebook kernel → `POST /api/ask` on configured loopback FastAPI → request validation → existing LangGraph validation/injection/scope checks → local sentence-transformer embedding → PostgreSQL/pgvector cosine retrieval → retrieved-source screening and conflict checks → required Cohere generation (temperature zero/fixed seed) → answer-grounding and citation checks → PII redaction → Gradio renders answer/citations/details.
 
 **Employee lookup or ticket:** Gradio text callback → `POST /api/ask` → same LangGraph validation and authorization path → official MCP SDK Streamable HTTP client → independent MCP process → parameterized PostgreSQL operation → validated tool result → PII redaction → Gradio output. Employee identity is taken from service configuration, never a tool argument. E102/E103 are synthetic records only.
 
@@ -28,11 +28,9 @@ The notebook manages process startup, readiness checks, logs, and cleanup. Inter
 
 Inline rendering and microphone permission depend on the notebook frontend and secure-origin browser permissions. If the interface cannot be rendered or the microphone is denied, errors are shown; the text mode and upload fallback remain available when the API is running.
 
-## Local model execution
+## Speech model execution
 
-The local LLM adapter detects CUDA availability, GPU name, free VRAM and available system RAM. It chooses a 1.5B four-bit instruction model for suitable GPU memory, a 0.5B four-bit model for more limited GPUs, and a 0.5B float32 model on CPU only when available memory permits. It loads model weights into the runtime, performs actual generation, and reports measured model memory, load time, generation time, and CUDA peak allocation. Missing quantization support, insufficient memory, and download/model failures stop with explicit errors.
-
-The speech adapters use lazy, cached local weights. faster-whisper attempts CUDA first and falls back to CPU; Kokoro does the same. Audio decoding validates supported containers, duration, finite samples, and non-silence before inference. The voice endpoint passes only the redacted final answer to synthesis. If `COHERE_API_KEY` is configured, answer composition uses the Cohere v2 Chat API at temperature zero with a fixed seed; prompts are PII-redacted and the validated result still passes CONNOR's grounding/citation safeguards. Otherwise generation remains local. The referenced 1.5B audio-language model is not added: it would introduce a second heavyweight audio model/dependency stack and compete with the existing local reasoning model for GPU memory. Current ASR/TTS adapters are the no-cost local path already used and tested by CONNOR.
+The speech adapters use lazy, cached local weights. faster-whisper attempts CUDA first and falls back to CPU; Kokoro does the same. Audio decoding validates supported containers, duration, finite samples, and non-silence before inference. The voice endpoint passes only the redacted final answer to synthesis. Cohere is required for answer generation; there is no local LLM fallback. `COHERE_API_KEY` is server-side only, and generated responses pass CONNOR's grounding, citation, refusal, and output-redaction safeguards. The referenced LFM-audio2.5pro model was inspected as inspiration, but is not introduced as a response generator or substituted for Cohere.
 
 ## Retrieval and database
 

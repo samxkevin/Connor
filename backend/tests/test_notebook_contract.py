@@ -31,7 +31,7 @@ def test_notebook_contains_all_runtime_sections_and_no_saved_outputs():
         "Database initialization and synthetic seed data",
         "Independent MCP process and protocol verification",
         "Embedding model and six-policy vector index",
-        "Local LLM loading and measured memory benchmark",
+        "Cohere answer generation configuration",
         "FastAPI startup",
         "Automated integration and acceptance checks",
         "CONNOR conversational workspace, continuous voice, and audio fallback",
@@ -76,14 +76,14 @@ def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler(
     assert '"av==14.2.0"' in dependencies
 
 
-def test_cuda_quantization_install_does_not_replace_existing_torch():
+def test_cohere_answer_generation_does_not_load_a_second_local_reasoning_model():
     document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    dependencies = "".join(document["cells"][3]["source"])
-    assert 'Version("2.6")' in dependencies
-    assert '"bitsandbytes>=0.50,<0.51"' in dependencies
-    assert '"bitsandbytes>=0.51,<0.52"' in dependencies
-    assert '"--no-deps"' in dependencies
-    assert '"bitsandbytes>=0.45"' not in dependencies
+    cells = document["cells"]
+    authored = "\n".join("".join(cell.get("source", [])) for cell in cells)
+    assert "COHERE_API_KEY" in authored and "Cohere is required" in authored
+    assert "benchmark_local_model.py" not in authored
+    assert "bitsandbytes" not in authored
+    assert "accelerate==" not in authored
 
 
 def test_notebook_gradio_is_primary_and_uses_configured_local_api():
@@ -104,12 +104,12 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
     assert 'gradio==5.50.0' in project
-    assert "inline=True" in ui and "share=True" in ui and "debug=True" in ui
+    assert '"inline": True' in ui and '"share": True' in ui and '"debug": True' in ui
     assert "getUserMedia" in ui and "MediaRecorder" in ui and "AudioContext" in ui
     assert "localStorage" in ui and "connor-voice/turn" in ui
     assert "connor-voice/session" in ui and "received_audio_bytes" in ui
     assert "fetch('/connor-voice/turn'" in ui
-    assert 'server_name="127.0.0.1"' in ui
+    assert '"server_name": "127.0.0.1"' in ui
     assert "pyright: ignore[reportMissingImports]" in source
     assert "/api/ask" in ui and "/api/voice" in ui
     assert "127.0.0.1:8000" not in source

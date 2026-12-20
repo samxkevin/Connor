@@ -2,7 +2,7 @@
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding & **R**esolution.
 
-CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime. Answer generation uses the deterministic local model by default; an optional Cohere API integration can be enabled with a server-side `COHERE_API_KEY` environment variable.
+CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime. Cohere is the required answer-generation provider; the guarded LangGraph RAG/MCP workflow does not silently substitute a local language model.
 
 > **Synthetic data only.** E102 and E103 are demonstration employee records. The fixed E102 context is not employee authentication or authorization for real employee data. Do not use real HR records.
 
@@ -40,7 +40,7 @@ Application services remain loopback-only. Gradio creates a temporary HTTPS shar
 
 ## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with Gradio sharing enabled so the notebook prints a temporary HTTPS share URL that can be opened outside the notebook. The Gradio server itself stays bound to loopback and selects an available port when `GRADIO_SERVER_PORT` is unset. Keep the notebook runtime alive while using the link; stopping the runtime or closing the Gradio app ends it. Re-executing the final cell closes the prior notebook-managed instance and creates a new share link.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, and FastAPI. Cohere is the required response generator; no extra local reasoning model is loaded. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with Gradio sharing enabled so the notebook prints a temporary HTTPS share URL that can be opened outside the notebook. The Gradio server itself stays bound to loopback and selects an available port when `GRADIO_SERVER_PORT` is unset. Keep the notebook runtime alive while using the link; stopping the runtime or closing the Gradio app ends it. Re-executing the final cell closes the prior notebook-managed instance and creates a new share link.
 
 **Text demonstration:** in the **Text conversation** tab, enter a question and press **Send** (or Enter). The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 
@@ -64,20 +64,19 @@ The notebook is ordered as follows:
 
 The database startup cell targets a Debian/Ubuntu-style Linux runtime with package-manager access. It installs PostgreSQL and builds the matching pgvector extension from source if unavailable. Unsupported or restricted runtimes stop with the unmet prerequisite; the notebook does not substitute a remote database.
 
-No Docker daemon or remote database is used. The optional Cohere integration sends only PII-redacted questions and retrieved passages to its API when `COHERE_API_KEY` is set; otherwise answer generation remains local. Cohere usage may consume account credits. Gradio's temporary share tunnel is enabled only for the UI; API, database and MCP services remain loopback-only. Internet access is needed for package/model downloads and the share tunnel.
+No Docker daemon or remote database is used. The required Cohere integration sends only PII-redacted questions and retrieved passages to its API using server-side `COHERE_API_KEY`. Cohere usage may consume account credits. Gradio's temporary share tunnel is enabled only for the UI; API, database and MCP services remain loopback-only. Internet access is needed for package/model downloads and the share tunnel.
 
-## Answer generation and optional Cohere configuration
+## Cohere answer generation
 
-The local backend is the default and uses greedy decoding for repeatable generation. To opt into Cohere, use the dedicated editable key cell immediately before FastAPI startup. Paste a rotated key into its empty string and run it; the cell does not print the value. Never save or commit the notebook while it contains a real key. Outside the notebook, configure `COHERE_API_KEY` in the FastAPI process environment. `COHERE_MODEL` can select another model available to the account; the default is `command-a-03-2025`. The request uses temperature `0` and seed `42`, but remote model output can still vary across provider/model revisions. Only PII-redacted questions and retrieved policy text are sent, and CONNOR's answer grounding, citation, refusal, and output-redaction checks still apply. Remote use may consume account credits. A key pasted into chat or logs should be revoked and replaced before configuring the runtime.
+Cohere is required for response composition. Before starting FastAPI, paste a rotated credential into the dedicated editable notebook cell; it is not printed, but do not save or commit a notebook while it contains a real key. Outside the notebook, set `COHERE_API_KEY` in the FastAPI process environment. `COHERE_MODEL` selects an available account model (default `command-a-03-2025`). The request uses temperature `0` and seed `42`; remote model output can still vary across model revisions. Questions and retrieved passages are PII-redacted before transmission, and CONNOR's grounding, citation, refusal and output-redaction checks still apply. Cohere calls may consume account credits. If the credential is missing or the service is unavailable, CONNOR fails visibly instead of silently switching to a different generator. A key exposed in chat or logs should be revoked and replaced before configuring the runtime.
 
-## Local models
+## Local speech models
 
 - **Policy embeddings:** `sentence-transformers/all-MiniLM-L6-v2`, verified at 384 dimensions before indexing.
-- **Local LLM:** Qwen2.5 instruction-tuned 1.5B in four-bit mode when detected free GPU memory is at least 8 GB; the 0.5B model is selected for smaller GPUs; CPU-only environments use the compact model in float32 only when available system memory is sufficient.
 - **Speech recognition:** faster-whisper with GPU inference when available and explicit CPU fallback.
 - **Speech synthesis:** Kokoro, with GPU inference when available and explicit CPU fallback.
 
-Local model weights are loaded in the notebook runtime. The notebook performs a real generation benchmark in a short-lived process and records hardware, selected model, load time, model footprint, generation time, and CUDA peak allocation where available. When `COHERE_API_KEY` is configured in the FastAPI process environment, Cohere Command A is used instead for answer composition with temperature zero and a fixed seed. The credential is never read by browser code or included in the notebook/repository. Both answer paths retain the same evidence-grounding, citation and PII-redaction checks.
+No local language-model weights are loaded for answer generation. Cohere Command A is required; FastAPI fails clearly when the key is missing or the service cannot generate. Credentials stay server-side, never in browser code or tracked files. The Cohere result still passes CONNOR's same evidence-grounding, citation and PII-redaction checks.
 
 ## Data and guardrails
 
