@@ -98,6 +98,8 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert '"langgraph==1.1.4"' in source
     assert '"starlette==0.52.1"' in source
     assert '"opentelemetry-api": "1.37.0"' not in source
+    assert "unrelated preinstalled-runtime issue" in source
+    assert "Dependency consistency check failed" not in source
     assert "spec_from_file_location(\"connor_gradio_demo\"" in source
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
