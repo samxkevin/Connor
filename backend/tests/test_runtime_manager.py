@@ -75,6 +75,29 @@ def test_http_readiness_requires_ready_payload(tmp_path, monkeypatch):
     assert not LocalRuntime._http_ready("http://127.0.0.1/health/ready")
 
 
+def test_api_readiness_requires_configured_cohere(tmp_path, monkeypatch):
+    class Response:
+        status = 200
+        def __init__(self, payload): self.payload = payload
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def read(self):
+            import json
+            return json.dumps(self.payload).encode()
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": False}))
+    assert not LocalRuntime._api_ready("http://127.0.0.1/health/ready")
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True}))
+    assert LocalRuntime._api_ready("http://127.0.0.1/health/ready")
+
+
+def test_start_api_fails_fast_without_cohere_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("COHERE_API_KEY", raising=False)
+    manager = LocalRuntime(tmp_path)
+    with pytest.raises(RuntimeError, match="COHERE_API_KEY"):
+        manager.start_api()
+
+
 def test_start_reports_unhealthy_port_conflict_without_terminating_owner(tmp_path, monkeypatch):
     manager = LocalRuntime(tmp_path, popen=lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not spawn")))
     monkeypatch.setattr(manager, "_port_open", lambda port: True)

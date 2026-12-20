@@ -48,17 +48,27 @@ class LocalRuntime:
             return False
 
     @staticmethod
-    def _http_ready(url: str, timeout: float = 2.0) -> bool:
+    def _http_payload(url: str, timeout: float = 2.0) -> dict | None:
         try:
             from urllib.request import urlopen
             import json
             with urlopen(url, timeout=timeout) as response:
                 if not 200 <= response.status < 300:
-                    return False
+                    return None
                 payload = json.loads(response.read().decode("utf-8"))
-                return isinstance(payload, dict) and payload.get("status") == "ready"
+                return payload if isinstance(payload, dict) else None
         except Exception:
-            return False
+            return None
+
+    @classmethod
+    def _http_ready(cls, url: str, timeout: float = 2.0) -> bool:
+        payload = cls._http_payload(url, timeout)
+        return bool(payload and payload.get("status") == "ready")
+
+    @classmethod
+    def _api_ready(cls, url: str, timeout: float = 2.0) -> bool:
+        payload = cls._http_payload(url, timeout)
+        return bool(payload and payload.get("status") == "ready" and payload.get("cohere_configured") is True)
 
     def _start(self, name: str, command: list[str], ready, timeout: float, env: dict[str, str]):
         current = self.processes.get(name)
@@ -77,6 +87,10 @@ class LocalRuntime:
 
         log_path = self.logs / f"{name}.log"
         if self._port_open(int(env.get("MCP_PORT" if name == "mcp" else "API_PORT", "8001" if name == "mcp" else "8000"))):
+            if name == "api":
+                payload = self._http_payload(f"http://127.0.0.1:{env.get('API_PORT', '8000')}/health/ready")
+                if payload and payload.get("status") == "ready" and payload.get("cohere_configured") is not True:
+                    raise RuntimeError("A pre-existing FastAPI process is ready but has no Cohere credential. This runtime does not own it, so it was left untouched. Restart the notebook runtime, then execute the Cohere credential cell before FastAPI startup.")
             raise RuntimeError(f"Port conflict: {name} port is open but its expected readiness check failed. Stop the conflicting local service or choose a different {'MCP_PORT' if name == 'mcp' else 'API_PORT'}; no process was terminated.")
         log_file = log_path.open("ab", buffering=0)
         self._log_handles.append(log_file)
@@ -143,11 +157,26 @@ class LocalRuntime:
         )
 
     def start_api(self, timeout: float = 120):
-        """Start FastAPI after MCP; readiness checks PostgreSQL and MCP."""
+        """Start FastAPI after MCP with the required Cohere credential inherited."""
+        if not os.environ.get("COHERE_API_KEY", "").strip():
+            raise RuntimeError("Cohere is required. Configure COHERE_API_KEY in the kernel before starting FastAPI.")
         mcp_port = int(os.getenv("MCP_PORT", "8001"))
         api_port = int(os.getenv("API_PORT", "8000"))
         if not 1 <= api_port <= 65535:
             raise ValueError("API_PORT must be between 1 and 65535")
+        ready_url = f"http://127.0.0.1:{api_port}/health/ready"
+        owned = self.processes.get("api")
+        if owned is not None and owned.poll() is None:
+            payload = self._http_payload(ready_url)
+            if payload and payload.get("status") == "ready" and payload.get("cohere_configured") is not True:
+                # This child predates credential setup. It is safe to restart
+                # only because this runtime explicitly owns the process.
+                owned.terminate()
+                try:
+                    owned.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    owned.kill()
+                    owned.wait(timeout=3)
         env = self._environment({
             "MCP_URL": f"http://127.0.0.1:{mcp_port}/mcp",
             "MCP_HOST": "127.0.0.1",
@@ -161,7 +190,7 @@ class LocalRuntime:
         return self._start(
             "api",
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(api_port)],
-            lambda: self._http_ready(f"http://127.0.0.1:{api_port}/health/ready"),
+            lambda: self._api_ready(ready_url),
             timeout,
             env,
         )
