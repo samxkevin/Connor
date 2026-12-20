@@ -1,8 +1,9 @@
-"""Local Gradio interface for the notebook-managed FastAPI service."""
+"""Optional secondary Gradio UI; remote use requires a verified authenticated proxy."""
 from __future__ import annotations
 
 import atexit
 import base64
+import os
 import tempfile
 import uuid
 from pathlib import Path
@@ -10,7 +11,10 @@ from pathlib import Path
 import gradio as gr
 import requests
 
-API = "http://127.0.0.1:8000"
+API_PORT = int(os.environ.get("API_PORT", "8000"))
+if not 1 <= API_PORT <= 65535:
+    raise ValueError("API_PORT must be between 1 and 65535")
+API = f"http://127.0.0.1:{API_PORT}"
 DEMO_TOKEN = ""
 HEADERS = {"Authorization": f"Bearer {DEMO_TOKEN}"} if DEMO_TOKEN else {}
 MIME_TYPES = {

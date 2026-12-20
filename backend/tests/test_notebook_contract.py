@@ -34,7 +34,7 @@ def test_notebook_contains_all_runtime_sections_and_no_saved_outputs():
         "Local LLM loading and measured memory benchmark",
         "FastAPI startup",
         "Automated integration and acceptance checks",
-        "Gradio interactive demonstration",
+        "Notebook-native text and audio-file interface",
     ]
     for section in required:
         assert section.lower() in markdown.lower()
@@ -77,30 +77,19 @@ def test_cuda_quantization_install_does_not_replace_existing_torch():
     assert '"bitsandbytes>=0.45"' not in dependencies
 
 
-def test_remote_gradio_access_limitation_is_explicit_without_public_fallback():
-    document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    markdown = "\n".join(
-        "".join(cell.get("source", []))
-        for cell in document["cells"]
-        if cell["cell_type"] == "markdown"
-    )
-    launch_source = "".join(document["cells"][-1]["source"])
-    assert "browser user's own machine" in markdown
-    assert "authenticated port proxy" in markdown
-    assert "No public link or listener is created" in launch_source
-    assert 'server_name="127.0.0.1"' in launch_source
-    assert "share=False" in launch_source
-
-
-def test_notebook_is_local_first_and_does_not_publish_a_share_url():
+def test_notebook_native_widgets_are_primary_and_api_port_is_configurable():
     document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
     source = "\n".join(
         "".join(cell.get("source", []))
         for cell in document["cells"]
     )
-    assert "127.0.0.1:8000" in source
+    project = (ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8")
     assert "127.0.0.1:8001" in source
-    assert "share=False" in source
+    assert 'API_URL = f"http://127.0.0.1:{API_PORT}"' in source
+    assert "create_notebook_ui(API_URL)" in source
+    assert "ipywidgets>=8.1,<9" in source and "ipywidgets" in project
+    assert "demo.launch" not in source
+    assert "127.0.0.1:8000" not in source
     assert "CONNOR_API_URL" not in source
     assert "ANTHROPIC_API_KEY" not in source
     assert "OPENAI_API_KEY" not in source

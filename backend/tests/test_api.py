@@ -135,18 +135,19 @@ def test_tts_receives_only_redacted_answer(monkeypatch):
     from app.voice import local as voice_local
 
     observed = {}
+    graph_questions = []
     monkeypatch.setattr(voice_local, "transcribe_audio", lambda _audio: "How do I ask HR?")
-    monkeypatch.setattr(
-        api,
-        "_answer_question",
-        lambda _body: api.AskResponse(
+    def guarded_answer(body):
+        graph_questions.append(body.question)
+        return api.AskResponse(
             answer="Contact jane@example.com for HR help.",
             citations=[],
             route="rag",
             refusal=False,
             tools=[],
-        ),
-    )
+        )
+
+    monkeypatch.setattr(api, "_answer_question", guarded_answer)
 
     def fake_tts(text):
         observed["text"] = text
@@ -155,6 +156,7 @@ def test_tts_receives_only_redacted_answer(monkeypatch):
     monkeypatch.setattr(voice_local, "synthesize_wav", fake_tts)
     transcript, result, audio = api._transcribe_and_speak(b"audio", "audio/wav", "question.wav")
     assert transcript == "How do I ask HR?" and audio == b"RIFFfake-WAVE"
+    assert graph_questions == ["How do I ask HR?"]
     assert "jane@example.com" not in observed["text"]
     assert "[REDACTED EMAIL]" in observed["text"]
 
