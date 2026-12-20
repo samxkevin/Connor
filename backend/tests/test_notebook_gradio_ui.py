@@ -1,5 +1,6 @@
 import base64
 import io
+import os
 import sys
 import wave
 from pathlib import Path
@@ -229,7 +230,7 @@ def test_audio_callback_uploads_file_to_voice_contract_and_returns_valid_wav(tmp
     ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
     status, transcript, answer, activity, details, speech_path = ui.submit_audio(str(source))
     url, kwargs = session.calls[0]
-    assert url == "http://127.0.0.1:8000/api/voice"
+    assert url == f"http://127.0.0.1:{os.environ.get('API_PORT', '8000')}/api/voice"
     assert kwargs["files"]["file"] == ("sample.m4a", b"human-recorded audio", "audio/mp4")
     assert transcript == "My laptop is broken." and answer == "Ticket created."
     assert details["citations"][0]["source_path"] == "it.md"
