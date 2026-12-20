@@ -68,7 +68,7 @@ class LocalRuntime:
     @classmethod
     def _api_ready(cls, url: str, timeout: float = 2.0) -> bool:
         payload = cls._http_payload(url, timeout)
-        return bool(payload and payload.get("status") == "ready" and payload.get("cohere_configured") is True and payload.get("generation_diagnostics") is True and payload.get("cohere_protocol") == "v2-system-message" and payload.get("answer_prompt_version") == "grounded-verbatim-v1")
+        return bool(payload and payload.get("status") == "ready" and payload.get("answer_generation") == "local" and payload.get("remote_inference") is False and payload.get("generation_diagnostics") is True and payload.get("answer_prompt_version") == "grounded-local-v2")
 
     def _start(self, name: str, command: list[str], ready, timeout: float, env: dict[str, str]):
         current = self.processes.get(name)
@@ -89,8 +89,8 @@ class LocalRuntime:
         if self._port_open(int(env.get("MCP_PORT" if name == "mcp" else "API_PORT", "8001" if name == "mcp" else "8000"))):
             if name == "api":
                 payload = self._http_payload(f"http://127.0.0.1:{env.get('API_PORT', '8000')}/health/ready")
-                if payload and payload.get("status") == "ready" and (payload.get("cohere_configured") is not True or (payload.get("generation_diagnostics") is not True or payload.get("cohere_protocol") != "v2-system-message" or payload.get("answer_prompt_version") != "grounded-verbatim-v1")):
-                    raise RuntimeError("A pre-existing FastAPI process is ready but has no Cohere credential. This runtime does not own it, so it was left untouched. Restart the notebook runtime, then execute the Cohere credential cell before FastAPI startup.")
+                if payload and payload.get("status") == "ready" and (payload.get("answer_generation") != "local" or payload.get("remote_inference") is not False or payload.get("generation_diagnostics") is not True or payload.get("answer_prompt_version") != "grounded-local-v2"):
+                    raise RuntimeError("A pre-existing FastAPI process is ready but runs a foreign answer-generation mode. This runtime does not own it, so it was left untouched. Restart the notebook runtime, then start FastAPI again from this notebook.")
             raise RuntimeError(f"Port conflict: {name} port is open but its expected readiness check failed. Stop the conflicting local service or choose a different {'MCP_PORT' if name == 'mcp' else 'API_PORT'}; no process was terminated.")
         log_file = log_path.open("ab", buffering=0)
         self._log_handles.append(log_file)
@@ -157,9 +157,7 @@ class LocalRuntime:
         )
 
     def start_api(self, timeout: float = 120):
-        """Start FastAPI after MCP with the required Cohere credential inherited."""
-        if not os.environ.get("COHERE_API_KEY", "").strip():
-            raise RuntimeError("Cohere is required. Configure COHERE_API_KEY in the kernel before starting FastAPI.")
+        """Start FastAPI after MCP; answer generation is local and needs no credential."""
         mcp_port = int(os.getenv("MCP_PORT", "8001"))
         api_port = int(os.getenv("API_PORT", "8000"))
         if not 1 <= api_port <= 65535:
@@ -168,9 +166,9 @@ class LocalRuntime:
         owned = self.processes.get("api")
         if owned is not None and owned.poll() is None:
             payload = self._http_payload(ready_url)
-            if payload and payload.get("status") == "ready" and (payload.get("cohere_configured") is not True or (payload.get("generation_diagnostics") is not True or payload.get("cohere_protocol") != "v2-system-message" or payload.get("answer_prompt_version") != "grounded-verbatim-v1")):
-                # This child predates credential setup. It is safe to restart
-                # only because this runtime explicitly owns the process.
+            if payload and payload.get("status") == "ready" and (payload.get("answer_generation") != "local" or payload.get("remote_inference") is not False or payload.get("generation_diagnostics") is not True or payload.get("answer_prompt_version") != "grounded-local-v2"):
+                # This child predates the current generation contract. It is safe
+                # to restart only because this runtime explicitly owns it.
                 owned.terminate()
                 try:
                     owned.wait(timeout=8)

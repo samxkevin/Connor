@@ -92,15 +92,15 @@ def readiness():
             conn.execute("SELECT 1 FROM policy_chunks LIMIT 1")
         if not check_ready():
             raise RuntimeError("MCP tools are unavailable")
-        # Expose presence only (never the credential) so notebook startup can
-        # reject/restart an API process inherited from a pre-Cohere run.
-        import os
+        # Expose generation mode presence (never credentials) so notebook
+        # startup can reject/restart an API process inherited from a
+        # remote-provider run of this demo.
         return {
             "status": "ready",
-            "cohere_configured": bool(os.environ.get("COHERE_API_KEY", "").strip()),
+            "answer_generation": "local",
+            "remote_inference": False,
             "generation_diagnostics": True,
-            "cohere_protocol": "v2-system-message",
-            "answer_prompt_version": "grounded-verbatim-v1",
+            "answer_prompt_version": "grounded-local-v2",
         }
     except Exception:
         raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None

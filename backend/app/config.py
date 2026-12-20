@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     demo_rate_limit_per_minute: int = 30
 
     local_llm_model: str = ""
-    local_llm_max_new_tokens: int = 320
+    local_llm_max_new_tokens: int = 440
     whisper_model: str = "base.en"
     tts_model: str = "hexgrad/Kokoro-82M"
     tts_voice: str = "af_heart"

@@ -24,13 +24,25 @@ class State(TypedDict, total=False):
 
 
 def _llm_answer(question: str, evidence: list[dict]) -> str:
-    """Compose all policy answers with Cohere, then apply existing guardrails.
+    """Compose policy answers with the local instruction-tuned generator.
 
-    No local LLM fallback is used: a missing/unavailable Cohere configuration
-    produces a safe refusal rather than silently switching response engines.
+    Remote inference is never used. If the local model cannot load or generate
+    (missing runtime, insufficient memory, or unavailable weights), a guarded
+    extractive fallback builds the answer verbatim from the retrieved passages.
+    compose_policy still applies grounding, numeric/date, citation and refusal
+    checks to whatever this returns.
     """
-    from app.providers.cohere_answer import generate_policy_answer
-    return generate_policy_answer(question, evidence)
+    try:
+        from app.providers.local_llm import generate_policy_answer
+        return generate_policy_answer(question, evidence)
+    except Exception as exc:  # local generator unavailable or failed
+        import logging
+        logging.getLogger(__name__).warning(
+            "local generator unavailable (%s); using grounded extractive fallback",
+            type(exc).__name__,
+        )
+        from app.providers.extractive import generate_extractive_answer
+        return generate_extractive_answer(question, evidence)
 
 
 _STOPWORDS = {"about", "after", "also", "been", "being", "between", "from", "have", "into", "more", "only", "other", "should", "their", "there", "these", "they", "this", "those", "under", "using", "were", "when", "where", "which", "while", "with", "would", "your", "must", "than", "then", "that", "them", "will", "what", "does", "days", "day", "policy", "employee", "employees"}
@@ -246,10 +258,10 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             # Only emit a restricted diagnostic token to the API response; never
             # surface arbitrary exception text, provider bodies, or credentials.
             match = re.search(r"\(category=([a-z0-9_]+)\)", str(exc))
-            diagnostic = match.group(1) if match else ("missing_key" if "COHERE_API_KEY is not configured" in str(exc) else "unknown")
+            diagnostic = match.group(1) if match else "generation_failed"
             return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": diagnostic}
         if not response:
-            return {"answer": "A language model is not configured. I can’t safely compose a policy answer right now.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response"}
+            return {"answer": "I couldn’t verify an answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response"}
         if not answer_is_grounded(response, state["evidence"]):
             return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer"}
         citations = _answer_citations(response, state["evidence"])

@@ -75,7 +75,7 @@ def test_http_readiness_requires_ready_payload(tmp_path, monkeypatch):
     assert not LocalRuntime._http_ready("http://127.0.0.1/health/ready")
 
 
-def test_api_readiness_requires_configured_cohere(tmp_path, monkeypatch):
+def test_api_readiness_requires_local_generation_contract(tmp_path, monkeypatch):
     class Response:
         status = 200
         def __init__(self, payload): self.payload = payload
@@ -85,17 +85,27 @@ def test_api_readiness_requires_configured_cohere(tmp_path, monkeypatch):
             import json
             return json.dumps(self.payload).encode()
 
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": False}))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "answer_generation": "remote"}))
     assert not LocalRuntime._api_ready("http://127.0.0.1/health/ready")
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True, "generation_diagnostics": True, "cohere_protocol": "v2-system-message", "answer_prompt_version": "grounded-verbatim-v1"}))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "answer_generation": "local", "remote_inference": False, "generation_diagnostics": True, "answer_prompt_version": "grounded-local-v2"}))
     assert LocalRuntime._api_ready("http://127.0.0.1/health/ready")
+    # A missing or legacy payload must never satisfy readiness.
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True}))
+    assert not LocalRuntime._api_ready("http://127.0.0.1/health/ready")
 
 
-def test_start_api_fails_fast_without_cohere_key(tmp_path, monkeypatch):
+def test_start_api_requires_no_generation_credential(tmp_path, monkeypatch):
     monkeypatch.delenv("COHERE_API_KEY", raising=False)
     manager = LocalRuntime(tmp_path)
-    with pytest.raises(RuntimeError, match="COHERE_API_KEY"):
-        manager.start_api()
+    captured = {}
+    monkeypatch.setattr(
+        manager, "_start",
+        lambda name, command, ready, timeout, env: captured.update(name=name, command=command, env=env) or None,
+    )
+    assert manager.start_api() is None
+    assert captured["name"] == "api"
+    assert "COHERE_API_KEY" not in captured["env"]
+    assert captured["env"]["MCP_HOST"] == "127.0.0.1"
 
 
 def test_start_reports_unhealthy_port_conflict_without_terminating_owner(tmp_path, monkeypatch):

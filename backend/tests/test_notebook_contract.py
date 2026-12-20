@@ -31,7 +31,7 @@ def test_notebook_contains_all_runtime_sections_and_no_saved_outputs():
         "Database initialization and synthetic seed data",
         "Independent MCP process and protocol verification",
         "Embedding model and six-policy vector index",
-        "Cohere answer generation configuration",
+        "Local answer generation configuration",
         "FastAPI startup",
         "Automated integration and acceptance checks",
         "CONNOR conversational workspace, continuous voice, and audio fallback",
@@ -76,11 +76,15 @@ def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler(
     assert '"av==14.2.0"' in dependencies
 
 
-def test_cohere_answer_generation_does_not_load_a_second_local_reasoning_model():
+def test_local_answer_generation_is_credential_free_and_loads_no_notebook_model():
     document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
     cells = document["cells"]
     authored = "\n".join("".join(cell.get("source", [])) for cell in cells)
-    assert "COHERE_API_KEY" in authored and "Cohere is required" in authored
+    # No credential prompt exists; legacy remote keys are rejected, not used.
+    assert "getpass" not in authored
+    assert 'importlib.util.find_spec("app.providers.cohere_answer")' in authored
+    assert "Remote inference credentials are not accepted" in authored
+    assert "answer_generation\": \"local\"" in authored or '"answer_generation": "local"' in authored
     assert "benchmark_local_model.py" not in authored
     assert "bitsandbytes" not in authored
     assert "accelerate==" not in authored
@@ -118,18 +122,20 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "OPENAI_API_KEY" not in source
 
 
-def test_notebook_prompts_securely_for_cohere_key_before_fastapi_and_in_saved_copy():
+def test_notebook_has_no_credential_cell_and_rejects_legacy_remote_keys_in_both_copies():
     for path in (NOTEBOOK, ROOT / "f2b945b9-connor" / "notebooks" / "Connor_Gradio_Demo.ipynb"):
         document = json.loads(path.read_text(encoding="utf-8"))
         cells = document["cells"]
         startup = next(i for i, cell in enumerate(cells) if cell["cell_type"] == "markdown" and "".join(cell.get("source", [])).startswith("## 9. FastAPI startup"))
-        candidates = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and "getpass.getpass" in "".join(cell.get("source", []))]
-        assert len(candidates) == 1
-        key_cell = candidates[0]
-        assert key_cell.get("outputs", []) == []
-        source = "".join(key_cell["source"])
-        assert 'os.environ["COHERE_API_KEY"] = cohere_key' in source
-        assert "input hidden" in source and 'COHERE_API_KEY = ""' not in source
+        credential_cells = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and "getpass.getpass" in "".join(cell.get("source", []))]
+        assert credential_cells == []
+        local_cells = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and "COHERE_API_KEY" in "".join(cell.get("source", []))]
+        assert len(local_cells) == 2  # presence-rejecting guard cells only
+        for cell in local_cells:
+            source = "".join(cell["source"])
+            assert "os.environ[\"COHERE_API_KEY\"] = " not in source
+            assert cell.get("outputs", []) == []
+        assert any("Remote inference credentials are not accepted" in "".join(cell.get("source", [])) for cell in local_cells)
 
 
 def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_payload():
