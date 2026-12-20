@@ -63,6 +63,7 @@ def test_notebook_selects_one_matching_postgres_cluster_and_checks_loopback():
     assert "archive.ubuntu.com/ubuntu" in setup and "deb.debian.org/debian" in setup
     assert "AllowInsecureRepositories" not in setup
     assert "dpkg-query" in setup and "if missing_packages" in setup
+    assert '"vector.control"' in setup and '"pgvector.control"' not in setup
 
 
 def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler():
