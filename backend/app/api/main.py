@@ -46,6 +46,7 @@ class AskResponse(BaseModel):
     route: str
     refusal: bool
     tools: list[str] = Field(default_factory=list)
+    generation_error: str | None = None
 
 @lru_cache(maxsize=1)
 def _graph():
@@ -94,7 +95,11 @@ def readiness():
         # Expose presence only (never the credential) so notebook startup can
         # reject/restart an API process inherited from a pre-Cohere run.
         import os
-        return {"status": "ready", "cohere_configured": bool(os.environ.get("COHERE_API_KEY", "").strip())}
+        return {
+            "status": "ready",
+            "cohere_configured": bool(os.environ.get("COHERE_API_KEY", "").strip()),
+            "generation_diagnostics": True,
+        }
     except Exception:
         raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None
 
@@ -114,6 +119,7 @@ def _answer_question(body: AskRequest) -> AskResponse:
         route=str(result.get("route", "unknown")),
         refusal=bool(result.get("refusal", False)),
         tools=result.get("tools", []),
+        generation_error=result.get("generation_error"),
     )
 
 

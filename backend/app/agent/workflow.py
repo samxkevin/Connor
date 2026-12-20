@@ -241,8 +241,12 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
 
     def compose_policy(state: State):
         try: response = model(contextual_query(state), state["evidence"])
-        except Exception:
-            return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
+        except Exception as exc:
+            # Only emit a restricted diagnostic token to the API response; never
+            # surface arbitrary exception text, provider bodies, or credentials.
+            match = re.search(r"\(category=([a-z0-9_]+)\)", str(exc))
+            diagnostic = match.group(1) if match else ("missing_key" if "COHERE_API_KEY is not configured" in str(exc) else "unknown")
+            return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": diagnostic}
         if not response:
             return {"answer": "A language model is not configured. I can’t safely compose a policy answer right now.", "refusal": True, "route": "rag", "citations": []}
         if not answer_is_grounded(response, state["evidence"]):

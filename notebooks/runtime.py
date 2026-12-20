@@ -68,7 +68,7 @@ class LocalRuntime:
     @classmethod
     def _api_ready(cls, url: str, timeout: float = 2.0) -> bool:
         payload = cls._http_payload(url, timeout)
-        return bool(payload and payload.get("status") == "ready" and payload.get("cohere_configured") is True)
+        return bool(payload and payload.get("status") == "ready" and payload.get("cohere_configured") is True and payload.get("generation_diagnostics") is True)
 
     def _start(self, name: str, command: list[str], ready, timeout: float, env: dict[str, str]):
         current = self.processes.get(name)
@@ -89,7 +89,7 @@ class LocalRuntime:
         if self._port_open(int(env.get("MCP_PORT" if name == "mcp" else "API_PORT", "8001" if name == "mcp" else "8000"))):
             if name == "api":
                 payload = self._http_payload(f"http://127.0.0.1:{env.get('API_PORT', '8000')}/health/ready")
-                if payload and payload.get("status") == "ready" and payload.get("cohere_configured") is not True:
+                if payload and payload.get("status") == "ready" and (payload.get("cohere_configured") is not True or payload.get("generation_diagnostics") is not True):
                     raise RuntimeError("A pre-existing FastAPI process is ready but has no Cohere credential. This runtime does not own it, so it was left untouched. Restart the notebook runtime, then execute the Cohere credential cell before FastAPI startup.")
             raise RuntimeError(f"Port conflict: {name} port is open but its expected readiness check failed. Stop the conflicting local service or choose a different {'MCP_PORT' if name == 'mcp' else 'API_PORT'}; no process was terminated.")
         log_file = log_path.open("ab", buffering=0)
@@ -168,7 +168,7 @@ class LocalRuntime:
         owned = self.processes.get("api")
         if owned is not None and owned.poll() is None:
             payload = self._http_payload(ready_url)
-            if payload and payload.get("status") == "ready" and payload.get("cohere_configured") is not True:
+            if payload and payload.get("status") == "ready" and (payload.get("cohere_configured") is not True or payload.get("generation_diagnostics") is not True):
                 # This child predates credential setup. It is safe to restart
                 # only because this runtime explicitly owns the process.
                 owned.terminate()

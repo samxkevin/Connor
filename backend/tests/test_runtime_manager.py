@@ -87,7 +87,7 @@ def test_api_readiness_requires_configured_cohere(tmp_path, monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": False}))
     assert not LocalRuntime._api_ready("http://127.0.0.1/health/ready")
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True}))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True, "generation_diagnostics": True}))
     assert LocalRuntime._api_ready("http://127.0.0.1/health/ready")
 
 
