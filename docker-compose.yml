@@ -1,0 +1,65 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: connor
+      POSTGRES_USER: connor
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-connor_dev}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U connor -d connor"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mcp:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    command: ["sh", "-c", "python -c 'from app.db.schema import initialize; initialize()' && python -m app.mcp.server"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1',8000),2); s.close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8000
+      DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
+      DEMO_EMPLOYEE_ID: E102
+      MCP_DEMO_EMPLOYEE_ID: E102
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: "postgresql://connor:${POSTGRES_PASSWORD:-connor_dev}@db:5432/connor"
+      MCP_URL: http://mcp:8000/mcp
+      DEMO_EMPLOYEE_ID: "${DEMO_EMPLOYEE_ID:-E102}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:3000}"
+      DEMO_ACCESS_TOKEN: "${DEMO_ACCESS_TOKEN:-}"
+      DEMO_RATE_LIMIT_PER_MINUTE: "${DEMO_RATE_LIMIT_PER_MINUTE:-30}"
+    ports:
+      - "8000:8000"
+    command: ["sh", "-c", "python -c 'from app.rag.service import index_policies; print(\"Indexed chunks:\", index_policies())' && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+
+volumes:
+  pgdata:
