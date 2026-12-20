@@ -99,6 +99,7 @@ def readiness():
             "status": "ready",
             "cohere_configured": bool(os.environ.get("COHERE_API_KEY", "").strip()),
             "generation_diagnostics": True,
+            "cohere_protocol": "v2-system-message",
         }
     except Exception:
         raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None
