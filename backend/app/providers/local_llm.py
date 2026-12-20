@@ -142,9 +142,14 @@ class LocalLLMProvider:
         self.load()
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question must be non-empty text")
+        # Deterministic PII redaction happens before any text reaches the model
+        # prompt, matching the guardrail contract of the previous provider.
+        from app.guardrails.policy import redact_pii
+
+        question = redact_pii(question)
         context = "\n\n".join(
             f"[SOURCE: {item.get('source_path', item.get('title', 'unknown'))} | "
-            f"SECTION: {item.get('section', 'unknown')}]\n{item.get('content', '')}"
+            f"SECTION: {item.get('section', 'unknown')}]\n{redact_pii(str(item.get('content', '')))}"
             for item in evidence
         )
         system = (

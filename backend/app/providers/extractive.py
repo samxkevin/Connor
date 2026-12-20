@@ -28,6 +28,10 @@ _STOPWORDS = {
     # Question framing words that carry no policy meaning.
     "how", "why", "who", "whom", "which", "did", "doing", "done", "please",
     "tell", "give", "much", "many", "kind", "option", "options",
+    # Short grammatical words (the tokenizer accepts 3-letter tokens).
+    "the", "and", "for", "are", "was", "were", "you", "your", "our", "not",
+    "but", "has", "had", "can", "may", "its", "get", "got", "per", "any",
+    "all", "out", "own", "too", "now", "yet", "also", "here", "there",
 }
 
 
@@ -88,6 +92,15 @@ def generate_extractive_answer(question: str, evidence: list[dict[str, Any]]) ->
         scored, key=lambda entry: entry[3]
     )
     if primary_best < _MIN_CHUNK_SCORE:
+        return ""
+    # Coverage guard: the best chunk must speak to a solid share of the
+    # question. A chunk that merely mentions one topic word of a multi-part
+    # question (e.g. "annual leave" inside a cash-payout-on-resignation
+    # question) cannot support an answer, so the workflow refuses instead.
+    primary_text = " ".join(primary_sentences)
+    shared = _tokens(primary_text) & query_tokens
+    required = max(1, -(-4 * len(query_tokens) // 10))  # ceil(0.4 * |q|)
+    if len(shared) < required:
         return ""
 
     selected: dict[tuple[int, int], str] = {}

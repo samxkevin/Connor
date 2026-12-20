@@ -143,3 +143,6 @@ def test_malformed_ticket_request_does_not_create_empty_ticket():
     calls=[]
     result=run("Create a helpdesk ticket",mcp=lambda *args:calls.append(args))
     assert result['refusal'] and 'describe the issue' in result['answer'] and not calls
+
+def test_assigned_assets_phrasing_routes_to_mcp_tool():
+    r=run("What IT assets are assigned to me?"); assert r["route"]=="mcp" and "Demo laptop" in r["answer"]

@@ -95,6 +95,19 @@ def test_extractive_fallback_returns_empty_when_nothing_matches():
     assert extractive.generate_extractive_answer("How do I request annual leave?", []) == ""
 
 
+def test_extractive_fallback_refuses_partially_related_unsupported_question():
+    # The leave chunk mentions "annual leave", but a cash-payout-on-resignation
+    # question has several terms the evidence never addresses: refuse.
+    assert extractive.generate_extractive_answer(
+        "What is the annual-leave cash payout rule when an employee resigns?",
+        LEAVE_EVIDENCE,
+    ) == ""
+    graph = build_graph(retriever=lambda query: LEAVE_EVIDENCE, mcp_call=lambda name, args: {})
+    result = graph.invoke({"question": "What is the annual-leave cash payout rule when an employee resigns?"})
+    assert result["refusal"] is True
+    assert result["generation_error"] in {"empty_response", "ungrounded_answer"}
+
+
 def test_empty_generation_is_refused_with_sanitized_diagnostic(monkeypatch):
     monkeypatch.setattr(extractive, "generate_extractive_answer", lambda q, e: "")
     monkeypatch.setattr(local_llm, "generate_policy_answer", lambda q, e: (_ for _ in ()).throw(RuntimeError("boom internal detail")))

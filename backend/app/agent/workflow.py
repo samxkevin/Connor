@@ -188,7 +188,7 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             return {"intent": "ticket"}
         if any(phrase in q for phrase in ("leave balance", "days do i have", "days does e102", "how much leave do i have", "remaining leave")):
             return {"intent": "leave"}
-        if any(phrase in q for phrase in ("my it assets", "my equipment", "my laptop", "assigned assets", "what assets", "equipment assigned")):
+        if any(phrase in q for phrase in ("my it assets", "my equipment", "my laptop", "assigned assets", "what assets", "equipment assigned", "it assets", "assets assigned", "assets are assigned", "which assets")):
             return {"intent": "assets"}
         return {"intent": "policy"}
 
