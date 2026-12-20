@@ -94,6 +94,10 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "127.0.0.1:8001" in source
     assert 'API_URL = f"http://127.0.0.1:{API_PORT}"' in source
     assert "launch_notebook_ui(API_URL)" in source
+    assert '"fastapi==0.135.2"' in source
+    assert '"langgraph==1.1.4"' in source
+    assert '"starlette==0.52.1"' in source
+    assert '"opentelemetry-api": "1.37.0"' not in source
     assert "spec_from_file_location(\"connor_gradio_demo\"" in source
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
