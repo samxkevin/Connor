@@ -100,6 +100,7 @@ def readiness():
             "cohere_configured": bool(os.environ.get("COHERE_API_KEY", "").strip()),
             "generation_diagnostics": True,
             "cohere_protocol": "v2-system-message",
+            "answer_prompt_version": "grounded-verbatim-v1",
         }
     except Exception:
         raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None

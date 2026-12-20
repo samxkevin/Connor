@@ -249,12 +249,12 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             diagnostic = match.group(1) if match else ("missing_key" if "COHERE_API_KEY is not configured" in str(exc) else "unknown")
             return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": diagnostic}
         if not response:
-            return {"answer": "A language model is not configured. I can’t safely compose a policy answer right now.", "refusal": True, "route": "rag", "citations": []}
+            return {"answer": "A language model is not configured. I can’t safely compose a policy answer right now.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response"}
         if not answer_is_grounded(response, state["evidence"]):
-            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
+            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer"}
         citations = _answer_citations(response, state["evidence"])
         if not citations:
-            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
+            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "citation_link_missing"}
         return {"answer": response, "citations": citations, "refusal": False, "route": "rag"}
 
     def final_output(state: State):

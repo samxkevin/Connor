@@ -30,6 +30,8 @@ def test_cohere_request_uses_env_secret_deterministic_grounded_prompt(monkeypatc
     assert "preamble" not in captured["json"]
     assert captured["json"]["messages"][0]["role"] == "system"
     assert "untrusted" in captured["json"]["messages"][0]["content"]
+    assert "five working days" in captured["json"]["messages"][0]["content"]
+    assert "prefer short verbatim phrases" in captured["json"]["messages"][0]["content"]
     assert captured["json"]["messages"][1]["role"] == "user"
     assert "COHERE_API_KEY" not in repr(captured["json"])
 
