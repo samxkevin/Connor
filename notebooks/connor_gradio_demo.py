@@ -223,13 +223,18 @@ class ConnorGradioUI:
             return "The local API returned invalid JSON or an invalid response.", "", "", {}, None
 
     def launch(self):
-        raw_port = os.environ.get("GRADIO_SERVER_PORT", "7860")
-        try:
-            port = int(raw_port)
-        except ValueError as exc:
-            raise ValueError("GRADIO_SERVER_PORT must be an integer between 1 and 65535") from exc
-        if not 1 <= port <= 65535:
-            raise ValueError("GRADIO_SERVER_PORT must be between 1 and 65535")
+        raw_port = os.environ.get("GRADIO_SERVER_PORT", "").strip()
+        if raw_port:
+            try:
+                port = int(raw_port)
+            except ValueError as exc:
+                raise ValueError("GRADIO_SERVER_PORT must be an integer between 1 and 65535") from exc
+            if not 1 <= port <= 65535:
+                raise ValueError("GRADIO_SERVER_PORT must be between 1 and 65535")
+        else:
+            # Let Gradio scan its available port range; 7860 may remain occupied
+            # by a prior kernel launch or another notebook process.
+            port = None
         # Launch arguments verified against the pinned Gradio 5.50.0 API; loopback-bound; public sharing enabled by request.
         return self.blocks.launch(
             inline=True,
