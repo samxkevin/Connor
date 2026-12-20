@@ -35,7 +35,8 @@ class FakeSession:
     def post(self, url, **kwargs):
         if "files" in kwargs:
             upload = kwargs["files"]["file"]
-            kwargs["files"]["file"] = (upload[0], upload[1].read(), upload[2])
+            payload = upload[1].read() if hasattr(upload[1], "read") else upload[1]
+            kwargs["files"]["file"] = (upload[0], payload, upload[2])
         self.calls.append((url, kwargs))
         if self.error:
             raise self.error
@@ -50,6 +51,9 @@ class Component:
         FakeGradioRegistry.items.append(self)
 
     def click(self, fn, inputs, outputs):
+        self.events.append((fn, inputs, outputs))
+
+    def submit(self, fn, inputs, outputs):
         self.events.append((fn, inputs, outputs))
 
 
@@ -81,7 +85,13 @@ class FakeBlocks(Container):
 class FakeGradio:
     Blocks = FakeBlocks
     Tab = Container
+    Tabs = Container
+    Row = Container
+    Column = Container
+    Accordion = Container
     Markdown = Component
+    HTML = Component
+    Chatbot = Component
     Textbox = Component
     Button = Component
     JSON = Component
@@ -108,19 +118,25 @@ def make_wav():
     return output.getvalue()
 
 
-def test_gradio_blocks_builds_separate_text_and_audio_tabs_with_inline_outputs():
-    session = FakeSession()
-    ui = ConnorGradioUI("http://127.0.0.1:8123", session=session, gradio_module=FakeGradio)
+def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
+    ui = ConnorGradioUI("http://127.0.0.1:8123", session=FakeSession(), gradio_module=FakeGradio)
     assert isinstance(ui.blocks, FakeBlocks)
-    assert ui.blocks.kwargs["title"] == "CONNOR Helpdesk"
-    buttons = [item for item in _components(ui.blocks) if isinstance(item, Component) and item.events]
-    assert len(buttons) == 2
-    tabs = [item for item in _components(ui.blocks) if isinstance(item, Container) and item.args]
-    assert [tab.args[0] for tab in tabs] == ["Text question", "Upload recorded audio"]
-    assert buttons[0].events[0][0] == ui.submit_text
-    assert buttons[1].events[0][0] == ui.submit_audio
-    audio_inputs = [item for item in _components(ui.blocks) if item.kwargs.get("type") == "filepath"]
-    assert any(item.kwargs.get("file_types") == [".wav", ".mp3", ".webm", ".mp4", ".m4a"] for item in audio_inputs)
+    assert ui.blocks.kwargs["title"] == "CONNOR · HR & IT helpdesk"
+    components = _components(ui.blocks)
+    tabs = [item for item in components if isinstance(item, Container) and item.args]
+    labels = [tab.args[0] for tab in tabs if tab.args[0] in {"Text conversation", "Continuous voice", "Upload a recording"}]
+    assert labels == ["Text conversation", "Continuous voice", "Upload a recording"]
+    chatbots = [item for item in components if isinstance(item, Component) and item.kwargs.get("height") == 410]
+    assert chatbots and "messages" == chatbots[0].kwargs["type"]
+    html_blocks = [item for item in components if isinstance(item, Component) and item.args and isinstance(item.args[0], str)]
+    voice_markup = next(item.args[0] for item in html_blocks if "connor-voice-start" in item.args[0])
+    assert "connor-voice-wave" in voice_markup and "connor-voice-end" in voice_markup
+    files = [item for item in components if item.kwargs.get("type") == "filepath"]
+    assert any(item.kwargs.get("file_types") == [".wav", ".mp3", ".webm", ".ogg", ".mp4", ".m4a"] for item in files)
+    assert "--surface" in ui.blocks.kwargs["css"] and "localStorage" in ui.blocks.kwargs["js"]
+    assert 'data-connor-theme="light"' in ui.blocks.kwargs["css"]
+    assert 'data-connor-theme="dark"' in ui.blocks.kwargs["css"]
+    assert "prefers-color-scheme: dark" in ui.blocks.kwargs["js"]
     ui.close()
 
 
@@ -135,16 +151,61 @@ class FakeGradioRegistry:
 
 def test_text_callback_posts_real_ask_contract_and_preserves_citations():
     session = FakeSession(FakeResponse({
-        "answer": "Request leave through the portal.",
-        "citations": [{"title": "Leave Policy", "section": "Requesting", "source_path": "leave.md"}],
+        "answer": "Requests for annual leave should be submitted in the employee portal at least five working days in advance and are subject to manager approval.",
+        "citations": [{"title": "Leave And Attendance", "section": "Annual leave", "source_path": "leave-and-attendance.md"}],
         "route": "rag", "refusal": False, "tools": [],
     }))
     ui = ConnorGradioUI("http://127.0.0.1:8124", session=session, gradio_module=FakeGradio)
-    status, answer, details = ui.submit_text("  How do I request leave? ")
-    assert session.calls[0] == ("http://127.0.0.1:8124/api/ask", {"json": {"question": "How do I request leave?"}, "timeout": (5, 300)})
-    assert "completed" in status and answer == "Request leave through the portal."
-    assert details["citations"][0]["source_path"] == "leave.md"
+    history, prompt, cards, details = ui.chat_turn("  How do I request annual leave? ", [])
+    assert session.calls[0] == ("http://127.0.0.1:8124/api/ask", {"json": {"question": "How do I request annual leave?", "context": []}, "timeout": (5, 300)})
+    expected = "Requests for annual leave should be submitted in the employee portal at least five working days in advance and are subject to manager approval."
+    assert history == [{"role": "user", "content": "How do I request annual leave?"}, {"role": "assistant", "content": expected}]
+    assert prompt == "" and "Leave And Attendance" in cards and "Annual leave" in cards and "leave-and-attendance.md" in cards
+    assert "Route: rag" in cards and "No MCP tools were required" in cards
+    assert details["citations"][0]["source_path"] == "leave-and-attendance.md"
     assert details["route"] == "rag" and details["refusal"] is False
+    ui.close()
+
+
+def test_mcp_tool_activity_is_rendered_from_real_response_metadata():
+    session = FakeSession(FakeResponse({"answer": "Your remaining leave balance is 12.5 days.", "citations": [], "route": "mcp", "refusal": False, "tools": ["get_my_leave_balance"]}))
+    ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
+    history, _prompt, cards, details = ui.chat_turn("What is my remaining leave balance?", [])
+    assert history[-1]["content"] == "Your remaining leave balance is 12.5 days."
+    assert "Route: mcp" in cards and "get_my_leave_balance" in cards
+    assert details["tools"] == ["get_my_leave_balance"]
+    ui.close()
+
+
+def test_text_followup_sends_only_bounded_prior_chat_turns():
+    session = FakeSession(FakeResponse({"answer": "Five working days.", "citations": [], "route": "rag", "refusal": False, "tools": []}))
+    ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
+    history = [{"role": "user", "content": "How do I request annual leave?"}, {"role": "assistant", "content": "Submit in the portal."}]
+    result = ui.chat_turn("What is the notice period?", history)
+    assert session.calls[0][1]["json"]["context"] == history
+    assert result[0][-1]["content"] == "Five working days."
+    ui.close()
+
+
+def test_live_voice_session_forwards_raw_audio_and_context_to_guarded_voice_api():
+    from notebooks.voice_sessions import VoiceSessionStore
+    wav_bytes = make_wav()
+    session = FakeSession(FakeResponse({
+        "answer": "Annual leave requests need manager approval.", "transcript": "What about approval?",
+        "citations": [{"title": "Leave And Attendance", "section": "Annual leave", "source_path": "leave-and-attendance.md"}],
+        "route": "rag", "refusal": False, "tools": [],
+        "audio_base64": base64.b64encode(wav_bytes).decode(), "audio_mime_type": "audio/wav",
+    }))
+    ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
+    ui.voice_store = VoiceSessionStore(decoder=lambda _raw: type("Samples", (), {"size": 16000})(), turn_handler=ui._voice_turn)
+    sid = ui.voice_store.create()
+    raw = b"RIFF" + b"0" * 300
+    ui.voice_store.process(sid, "1", raw, "audio/wav")
+    url, kwargs = session.calls[0]
+    assert url.endswith("/api/voice")
+    assert kwargs["files"]["file"] == ("turn-1.wav", raw, "audio/wav")
+    ui.voice_store.process(sid, "2", raw, "audio/wav")
+    assert session.calls[1][1]["data"]["context_json"] == '[{"role": "user", "content": "What about approval?"}, {"role": "assistant", "content": "Annual leave requests need manager approval."}]'
     ui.close()
 
 
@@ -159,7 +220,7 @@ def test_audio_callback_uploads_file_to_voice_contract_and_returns_valid_wav(tmp
         "audio_base64": base64.b64encode(wav_bytes).decode(), "audio_mime_type": "audio/wav",
     }))
     ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
-    status, transcript, answer, details, speech_path = ui.submit_audio(str(source))
+    status, transcript, answer, activity, details, speech_path = ui.submit_audio(str(source))
     url, kwargs = session.calls[0]
     assert url == "http://127.0.0.1:8000/api/voice"
     assert kwargs["files"]["file"] == ("sample.m4a", b"human-recorded audio", "audio/mp4")
@@ -172,13 +233,14 @@ def test_audio_callback_uploads_file_to_voice_contract_and_returns_valid_wav(tmp
 
 def test_api_and_upload_errors_are_visible_and_safe(tmp_path):
     failed = ConnorGradioUI(session=FakeSession(FakeResponse({"detail": "Request rejected"}, 422)), gradio_module=FakeGradio)
-    status, answer, _details = failed.submit_text("Question")
-    assert "HTTP 422" in status and "Request rejected" in status and answer == ""
+    history, _prompt, _cards, _details = failed.chat_turn("Question", [])
+    assert "HTTP 422" in history[-1]["content"] and "Request rejected" in history[-1]["content"]
     failed.close()
 
     unavailable = ConnorGradioUI(session=FakeSession(error=requests.ConnectionError("secret")), gradio_module=FakeGradio)
-    assert "Could not reach" in unavailable.submit_text("Question")[0]
-    assert "secret" not in unavailable.submit_text("Question")[0]
+    error_message = unavailable.chat_turn("Question", [])[0][-1]["content"]
+    assert "unavailable" in error_message
+    assert "secret" not in error_message
     unavailable.close()
 
     voice_error = ConnorGradioUI(session=FakeSession(FakeResponse({"detail": "Audio rejected"}, 415)), gradio_module=FakeGradio)
@@ -198,7 +260,7 @@ def test_api_and_upload_errors_are_visible_and_safe(tmp_path):
 
 def test_api_json_and_audio_payload_validation():
     bad_json = ConnorGradioUI(session=FakeSession(FakeResponse(ValueError("bad json"))), gradio_module=FakeGradio)
-    assert "invalid JSON" in bad_json.submit_text("Question")[0]
+    assert "invalid response" in bad_json.submit_text("Question")[0]
     bad_json.close()
 
     path = Path("unused.wav")
@@ -213,17 +275,17 @@ def test_api_json_and_audio_payload_validation():
         upload = Path(folder) / path
         upload.write_bytes(b"input audio")
         result = ui.submit_audio(str(upload))
-    assert "invalid WAV" in result[0]
+    assert "response was invalid" in result[0]
     ui.close()
 
 
-def test_launch_is_loopback_shared_and_reexecution_closes_previous_server(monkeypatch):
+def test_launch_is_loopback_nonshared_and_reexecution_closes_previous_server(monkeypatch):
     monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
     first = ui_module.launch_notebook_ui(gradio_module=FakeGradio)
     first_blocks = FakeBlocks.instances[-1]
     assert isinstance(first, FakeBlocks)
     assert first_blocks.launch_args == {
-        "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": None,
+        "inline": True, "share": False, "server_name": "127.0.0.1", "server_port": None,
         "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
     }
     second = ui_module.launch_notebook_ui(gradio_module=FakeGradio)

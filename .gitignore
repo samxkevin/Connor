@@ -15,3 +15,5 @@ __pycache__/
 .local-validation/
 connor-workspace/
 .DS_Store
+
+.venv-*/

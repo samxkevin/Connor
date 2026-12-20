@@ -58,6 +58,11 @@ def test_api_out_of_scope_response_uses_graph_and_schema():
     assert response.json()["route"] == "scope" and response.json()["refusal"] is True
 
 
+def test_api_accepts_bounded_conversation_context_and_rejects_oversized_history():
+    assert client.post("/api/ask", json={"question": "What about the notice period?", "context": [{"role": "bad", "content": "x"}]}).status_code == 422
+    assert client.post("/api/ask", json={"question": "What about the notice period?", "context": [{"role": "user", "content": "x"} for _ in range(7)]}).status_code == 422
+
+
 def test_api_client_cannot_override_fixed_employee_via_header(monkeypatch):
     called = []
     graph = build_graph(
@@ -127,8 +132,21 @@ def test_voice_processing_failure_is_safe_and_explicit(monkeypatch):
         lambda *args: (_ for _ in ()).throw(RuntimeError("private model traceback")),
     )
     response = client.post("/api/voice", files={"file": ("q.wav", b"RIFFfake", "audio/wav")})
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert "private model traceback" not in response.text
+    assert "Local voice processing is unavailable" in response.json()["detail"]
+
+
+def test_voice_asr_and_tts_failures_have_actionable_stage_specific_errors(monkeypatch):
+    for failure, expected in [
+        ("Local speech recognition failed during inference", "recognition"),
+        ("Local speech synthesis failed; no remote service fallback is configured", "synthesis"),
+    ]:
+        monkeypatch.setattr(api, "_transcribe_and_speak", lambda *args, message=failure: (_ for _ in ()).throw(RuntimeError(message)))
+        response = client.post("/api/voice", files={"file": ("q.wav", b"RIFFfake", "audio/wav")})
+        assert response.status_code == 503
+        assert expected in response.json()["detail"].lower()
+        assert failure not in response.text
 
 
 def test_tts_receives_only_redacted_answer(monkeypatch):

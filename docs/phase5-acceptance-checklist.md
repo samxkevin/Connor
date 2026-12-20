@@ -8,8 +8,8 @@
 - [ ] Notebook cells execute in order without manual source edits or external API configuration.
 - [ ] No named notebook-host SDK, secret store, or runtime-specific dependency is required.
 - [ ] PostgreSQL, MCP, and FastAPI listeners bind to loopback only; API calls honor `API_PORT`.
-- [ ] Primary interface is Gradio Blocks, launched inline with temporary sharing enabled and loopback-only server binding; callbacks call FastAPI, not database/MCP ports.
-- [ ] Gradio temporary share URL opens externally while the notebook runtime is active; backend services remain loopback-only and only synthetic data is used.
+- [ ] Primary interface is a custom Gradio Blocks conversational workspace, launched inline with `share=False` and loopback-only binding; callbacks call FastAPI, not database/MCP ports.
+- [ ] No public share URL or external tunnel is created.
 - [ ] Process startup is idempotent and cleanup only terminates processes started by the notebook.
 - [ ] Logs and runtime artifacts stay in ignored local folders.
 
@@ -49,15 +49,15 @@ Gradio callback tests with mocked responses do not satisfy these service accepta
 
 Use a genuine human-recorded file made on the user's device. Do not use a synthetic fixture for this interactive check. Record each stage independently:
 
-- [ ] Upload an actual WAV, MP3, WebM, MP4, or M4A sample through Gradio's recorded-audio file upload; note chosen format and size.
-- [ ] Confirm the Gradio callback posted the upload to the local `POST /api/voice` endpoint.
+- [ ] Upload an actual WAV, MP3, WebM, OGG, MP4, or M4A sample through Gradio's recorded-audio file upload; note chosen format and size.
+- [ ] For upload fallback, confirm the Gradio callback posted the upload to local `POST /api/voice`. For continuous microphone mode, also verify secure-context permission, nonempty raw bytes, automatic listen-resume, and interruption while playback is active.
 - [ ] Confirm actual local STT produced a transcript and compare it with the recording.
 - [ ] Confirm the same guarded LangGraph workflow returned the answer, citations, route, refusal status, and MCP tools.
 - [ ] Confirm PII redaction was applied before synthesis (use synthetic content only).
 - [ ] Confirm local Kokoro TTS generated a WAV returned from the API.
 - [ ] Play the inline notebook WAV and manually record whether it is audible and intelligible.
 
-The notebook does not include a browser microphone recorder. The user's human-recorded file is uploaded through the Gradio file input. Mocked unit tests and model interface inspection do not mark any of these live stages as passed.
+No live microphone, hosted notebook browser, ASR/TTS model generation, playback, or barge-in test has run in this workspace. The user's human-recorded file can be uploaded through the fallback file input; continuous microphone acceptance requires a secure browser context and must be tested separately. Mocked unit tests and model interface inspection do not mark any live stage as passed.
 
 ## Automated tests and evidence
 
@@ -76,6 +76,6 @@ The default unit suite skips database integration tests unless explicitly enable
 - The database installation cell currently requires a Debian/Ubuntu-style Linux environment with package-manager privileges.
 - First execution requires network access to install open-source dependencies and download public model weights.
 - Model loading and performance depend on available RAM, VRAM, CUDA, and audio codec support.
-- Inline Gradio rendering depends on the notebook frontend supporting the embedded Gradio frame and local port routing. Use the temporary Gradio share URL for the live browser demonstration; it is available only while the notebook runtime stays active.
+- Inline Gradio rendering and microphone capture depend on notebook frontend and browser permission support. Public sharing is disabled by design.
 - The current guardrails are heuristic and the employee identity is fixed synthetic context, not production authentication.
 - No permanent cloud service, production deployment, or real-employee access is implemented or claimed.

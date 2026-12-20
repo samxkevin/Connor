@@ -2,10 +2,12 @@
 from __future__ import annotations
 import base64
 import hmac
+import json
 import time
+import threading
 from collections import defaultdict, deque
 from functools import lru_cache
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -16,7 +18,7 @@ from app.mcp.client import call_tool
 from app.guardrails.policy import redact_pii
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
-ALLOWED_AUDIO_TYPES = {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/webm", "audio/mp4"}
+ALLOWED_AUDIO_TYPES = {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/webm", "audio/ogg", "audio/mp4"}
 
 app = FastAPI(title="CONNOR Helpdesk API", version="0.2.0")
 app.add_middleware(
@@ -25,8 +27,13 @@ app.add_middleware(
     allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"],
 )
 
+class ConversationTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=1000)
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
+    context: list[ConversationTurn] = Field(default_factory=list, max_length=6)
 
 class Citation(BaseModel):
     title: str
@@ -96,7 +103,8 @@ def health():
 def _answer_question(body: AskRequest) -> AskResponse:
     if not settings.demo_employee_id or settings.demo_employee_id != "E102":
         raise HTTPException(status_code=503, detail="Demo employee context is not configured")
-    result = _graph().invoke({"question": body.question})
+    context = [turn.model_dump() for turn in body.context]
+    result = _graph().invoke({"question": body.question, "context": context})
     return AskResponse(
         answer=redact_pii(str(result.get("answer", ""))),
         citations=result.get("citations", []),
@@ -116,22 +124,39 @@ def ask(body: AskRequest):
         raise HTTPException(status_code=503, detail="The helpdesk service is temporarily unavailable") from None
 
 
-def _transcribe_and_speak(audio: bytes, media_type: str, question_filename: str):
+def _transcribe_and_speak(audio: bytes, media_type: str, question_filename: str, context: list[ConversationTurn] | None = None):
     """Run local STT, the same guarded LangGraph workflow, then local TTS on redacted text."""
     from app.voice.local import transcribe_audio, synthesize_wav
 
     transcript = transcribe_audio(audio)
     if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 2000:
         raise ValueError("Speech recognition returned an invalid transcript")
-    result = _answer_question(AskRequest(question=transcript))
+    result = _answer_question(AskRequest(question=transcript, context=context or []))
     safe_answer = redact_pii(result.answer)
     speech = synthesize_wav(safe_answer)
     return transcript, result, speech
 
 
+_VOICE_PIPELINE_LOCK = threading.Lock()
+
+def _serialized_voice_pipeline(audio: bytes, media_type: str, question_filename: str, context: list[ConversationTurn]):
+    with _VOICE_PIPELINE_LOCK:
+        return _transcribe_and_speak(audio, media_type, question_filename, context)
+
+
 @app.post("/api/voice")
-async def voice(file: UploadFile = File(...)):
+async def voice(file: UploadFile = File(...), context_json: str = Form("[]")):
     media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    try:
+        parsed_context = json.loads(context_json)
+        if not isinstance(parsed_context, list) or len(parsed_context) > 6:
+            raise ValueError("Conversation context must contain at most six turns")
+        context = [ConversationTurn.model_validate(turn) for turn in parsed_context]
+        if sum(len(turn.content) for turn in context) > 3000:
+            raise ValueError("Conversation context is too long")
+    except (json.JSONDecodeError, TypeError, ValueError):
+        await file.close()
+        raise HTTPException(status_code=422, detail="Voice conversation context is invalid; start a new session") from None
     if media_type not in ALLOWED_AUDIO_TYPES:
         await file.close()
         raise HTTPException(status_code=415, detail="Unsupported audio format")
@@ -145,9 +170,9 @@ async def voice(file: UploadFile = File(...)):
             chunks.append(chunk)
         if not size:
             raise HTTPException(status_code=400, detail="Audio file is empty")
-        suffix = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/webm": ".webm", "audio/mp4": ".mp4"}[media_type]
+        suffix = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mpeg": ".mp3", "audio/webm": ".webm", "audio/ogg": ".ogg", "audio/mp4": ".mp4"}[media_type]
         transcript, result, audio_bytes = await run_in_threadpool(
-            _transcribe_and_speak, b"".join(chunks), media_type, "question" + suffix,
+            _serialized_voice_pipeline, b"".join(chunks), media_type, "question" + suffix, context,
         )
         return JSONResponse({
             **result.model_dump(),
@@ -163,6 +188,15 @@ async def voice(file: UploadFile = File(...)):
         if "duration limit" in message or "too short" in message or "silent" in message:
             raise HTTPException(status_code=422, detail=message) from None
         raise HTTPException(status_code=422, detail="Audio could not be transcribed as a valid question") from None
+    except RuntimeError as exc:
+        message = str(exc).lower()
+        if "recognition" in message or "transcription" in message:
+            detail = "Local speech recognition is unavailable. Check the speech model, codec support, and available RAM/VRAM."
+        elif "synthesis" in message or "tts" in message:
+            detail = "Local speech synthesis is unavailable. The text answer may still be available via text chat."
+        else:
+            detail = "Local voice processing is unavailable. Use text chat or check speech model/runtime resources."
+        raise HTTPException(status_code=503, detail=detail) from None
     except Exception:
         raise HTTPException(status_code=502, detail="Local speech processing failed; check installed models and runtime resources") from None
     finally:

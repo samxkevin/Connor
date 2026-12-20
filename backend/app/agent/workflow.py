@@ -12,6 +12,7 @@ from app.config import settings
 
 class State(TypedDict, total=False):
     question: str
+    context: list[dict[str, str]]
     answer: str
     citations: list[dict[str, str]]
     route: str
@@ -127,15 +128,37 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         question = normalize(raw)
         if not question or len(question) > 2000:
             return {"question": question, "answer": "Please enter a valid question under 2,000 characters.", "refusal": True, "route": "validation"}
-        return {"question": question, "citations": [], "tools": [], "refusal": False}
+        raw_context = state.get("context", [])
+        if not isinstance(raw_context, list) or len(raw_context) > 6:
+            return {"question": question, "answer": "Conversation context was invalid; please start a new conversation.", "refusal": True, "route": "validation"}
+        context: list[dict[str, str]] = []
+        for turn in raw_context:
+            if not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"} or not isinstance(turn.get("content"), str):
+                return {"question": question, "answer": "Conversation context was invalid; please start a new conversation.", "refusal": True, "route": "validation"}
+            text = normalize(turn["content"])
+            if len(text) > 1000:
+                return {"question": question, "answer": "Conversation context was too long; please start a new conversation.", "refusal": True, "route": "validation"}
+            context.append({"role": turn["role"], "content": redact_pii(text)})
+        if sum(len(turn["content"]) for turn in context) > 3000:
+            return {"question": question, "answer": "Conversation context was too long; please start a new conversation.", "refusal": True, "route": "validation"}
+        return {"question": question, "context": context, "citations": [], "tools": [], "refusal": False}
 
     def injection(state: State):
-        if injection_detected(state["question"]):
+        history_injection = any(turn["role"] == "user" and injection_detected(turn["content"]) for turn in state.get("context", []))
+        if injection_detected(state["question"]) or history_injection:
             return {"answer": "I can’t help bypass safeguards or access restricted information.", "refusal": True, "route": "safety"}
         return {}
 
+    def contextual_query(state: State) -> str:
+        question = state["question"]
+        if in_scope(question):
+            return question
+        recent = state.get("context", [])[-4:]
+        history = " ".join(turn["content"] for turn in recent)
+        return (history + " Follow-up question: " + question).strip() if history else question
+
     def scope(state: State):
-        if not in_scope(state["question"]):
+        if not in_scope(state["question"]) and not in_scope(contextual_query(state)):
             return {"answer": "I can help with workplace HR and IT topics. Please ask an HR or IT-related question.", "refusal": True, "route": "scope"}
         ids = requested_employee_ids(state["question"])
         if ids and settings.demo_employee_id.upper() not in ids:
@@ -143,7 +166,7 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return {}
 
     def classify(state: State):
-        q = state["question"].lower()
+        q = contextual_query(state).lower()
         if any(phrase in q for phrase in ("create a ticket", "create ticket", "create a helpdesk ticket", "open a ticket", "raise a ticket")):
             return {"intent": "ticket"}
         if any(phrase in q for phrase in ("leave balance", "days do i have", "days does e102", "how much leave do i have", "remaining leave")):
@@ -198,7 +221,8 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return {"answer": f"Ticket created: {ticket_id}.", "refusal": False, "route": "ticket", "tools": ["create_helpdesk_ticket"]}
 
     def retrieve_policy(state: State):
-        try: evidence = retriever(state["question"])
+        query = contextual_query(state)
+        try: evidence = retriever(query)
         except Exception:
             return {"answer": "Policy search is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
         if not evidence:
@@ -207,12 +231,12 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         if any(injection_detected(str(item.get("content", ""))) for item in evidence):
             return {"answer": "A retrieved document contained suspicious instructions and was excluded. Please contact HR or the IT helpdesk.", "refusal": True, "route": "safety", "citations": []}
         citations = [{"title": str(item["title"]), "section": str(item["section"]), "source_path": str(item.get("source_path") or item["title"])} for item in evidence]
-        if evidence_conflicts(state["question"], evidence):
+        if evidence_conflicts(query, evidence):
             return {"answer": "The retrieved policy evidence appears to conflict. I can’t determine which rule applies; please contact HR for clarification.", "refusal": True, "route": "rag", "citations": citations}
         return {"evidence": evidence, "citations": citations}
 
     def compose_policy(state: State):
-        try: response = model(state["question"], state["evidence"])
+        try: response = model(contextual_query(state), state["evidence"])
         except Exception:
             return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
         if not response:
