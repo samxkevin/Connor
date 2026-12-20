@@ -55,10 +55,14 @@ def test_notebook_selects_one_matching_postgres_cluster_and_checks_loopback():
     assert "will not be modified" in setup
     assert "current_setting('listen_addresses')" in setup
     assert 'allowed_listeners = {"localhost", "127.0.0.1", "::1"}' in setup
-    assert '"apt-get", "update"]' in setup
-    assert '"apt-get", "install", "-y", "postgresql"' in setup
+    assert '"apt-get", *apt_source_options, "update"]' in setup
+    assert '"apt-get", *apt_source_options, "install", "-y", *missing_packages]' in setup
     assert '"-qq"' not in setup
     assert "result.returncode" in setup and "command stderr" in setup and "capture_output=True" in setup
+    assert '"Dir::Etc::sourceparts=-"' in setup
+    assert "archive.ubuntu.com/ubuntu" in setup and "deb.debian.org/debian" in setup
+    assert "AllowInsecureRepositories" not in setup
+    assert "dpkg-query" in setup and "if missing_packages" in setup
 
 
 def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler():
