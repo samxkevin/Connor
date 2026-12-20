@@ -461,10 +461,17 @@ class ConnorGradioUI:
             "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
             "show_api": False,
         }
+        # Only hook the real Gradio runtime. Tests and embedding adapters may
+        # supply a compatible Blocks implementation while Gradio happens to be
+        # installed in the host process; importing its App in that case hooks
+        # the wrong framework and skips their route installer.
+        if getattr(self.gr, "__name__", None) != "gradio":
+            result = self.blocks.launch(**launch_kwargs)
+            self._install_voice_routes()
+            return result
         try:
             from gradio.routes import App
         except ImportError:
-            # Lightweight test doubles without Gradio installed.
             result = self.blocks.launch(**launch_kwargs)
             self._install_voice_routes()
             return result
