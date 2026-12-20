@@ -4,6 +4,7 @@ from pathlib import Path
 from functools import lru_cache
 import hashlib
 import psycopg
+from pgvector import Vector
 from pgvector.psycopg import register_vector
 from app.config import settings
 
@@ -110,7 +111,7 @@ def index_policies(directory: str | Path | None = None) -> int:
                     conn.execute(
                         "INSERT INTO policy_chunks(title, section, content, embedding, source_path, content_hash, chunk_index, embedding_model) "
                         "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                        (title, section, part, embed(part), path.name, digest, chunk_no, model_version),
+                        (title, section, part, Vector(embed(part)), path.name, digest, chunk_no, model_version),
                     )
                     chunk_no += 1
             indexed += chunk_no
@@ -129,7 +130,7 @@ def retrieve(query: str, limit: int = 4, threshold: float = 0.42) -> list[dict]:
         rows = conn.execute(
             "SELECT title, section, content, source_path, content_hash, 1-(embedding <=> %s) AS score "
             "FROM policy_chunks ORDER BY embedding <=> %s LIMIT %s",
-            (vector, vector, limit),
+            (Vector(vector), Vector(vector), limit),
         ).fetchall()
     return [
         {"title": row[0], "section": row[1], "content": row[2], "source_path": row[3], "content_hash": row[4], "score": float(row[5])}
