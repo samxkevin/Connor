@@ -6,10 +6,13 @@ CONNOR's existing grounding/citation/PII gates before it is returned.
 """
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
 import httpx
+
+logger = logging.getLogger(__name__)
 from app.guardrails.policy import redact_pii
 
 
@@ -19,6 +22,7 @@ COHERE_URL = "https://api.cohere.com/v2/chat"
 def generate_policy_answer(question: str, evidence: list[dict[str, Any]]) -> str:
     api_key = os.environ.get("COHERE_API_KEY", "").strip()
     if not api_key:
+        logger.warning("Cohere generation failed (category=missing_key)")
         raise RuntimeError("COHERE_API_KEY is not configured")
     passages = "\n\n".join(
         f"[SOURCE: {item.get('source_path', item.get('title', 'unknown'))} | SECTION: {item.get('section', 'unknown')}]\n{redact_pii(str(item.get('content', '')))}"
@@ -51,6 +55,21 @@ def generate_policy_answer(question: str, evidence: list[dict[str, Any]]) -> str
         if not answer:
             raise ValueError("empty response")
         return answer
+    except httpx.HTTPStatusError as exc:
+        # Status only: never log provider response bodies or request headers.
+        category = f"http_{exc.response.status_code}"
+        logger.warning("Cohere generation failed (category=%s)", category)
+        raise RuntimeError(f"Cohere generation failed ({category})") from None
+    except httpx.TimeoutException:
+        logger.warning("Cohere generation failed (category=timeout)")
+        raise RuntimeError("Cohere generation failed (timeout)") from None
+    except httpx.RequestError as exc:
+        category = "connection_error"
+        logger.warning("Cohere generation failed (category=%s)", category)
+        raise RuntimeError(f"Cohere generation failed ({category})") from None
     except Exception as exc:
-        # Avoid reflecting endpoint details, credentials, or provider error bodies.
-        raise RuntimeError(f"Configured answer generation service failed ({type(exc).__name__})") from None
+        # Log only the exception class: never response text, endpoint details,
+        # request headers, or credentials.
+        category = type(exc).__name__
+        logger.warning("Cohere generation failed (category=%s)", category)
+        raise RuntimeError(f"Cohere generation failed ({category})") from None
