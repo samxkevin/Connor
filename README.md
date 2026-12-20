@@ -2,7 +2,7 @@
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding & **R**esolution.
 
-CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime. Cohere is the required answer-generation provider; the guarded LangGraph RAG/MCP workflow does not silently substitute a local language model.
+CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime. Answer generation is fully local: the guarded LangGraph RAG/MCP workflow composes answers with a hardware-detected local instruction model when one is available, and otherwise falls back to a grounded extractive generator that uses only retrieved policy text. No remote or paid inference provider is called, and the workflow never silently substitutes one.
 
 > **Synthetic data only.** E102 and E103 are demonstration employee records. The fixed E102 context is not employee authentication or authorization for real employee data. Do not use real HR records.
 
@@ -40,7 +40,7 @@ Application services remain loopback-only. Gradio creates a temporary HTTPS shar
 
 ## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, and FastAPI. Cohere is the required response generator; no extra local reasoning model is loaded. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with Gradio sharing enabled so the notebook prints a temporary HTTPS share URL that can be opened outside the notebook. The Gradio server itself stays bound to loopback and selects an available port when `GRADIO_SERVER_PORT` is unset. Keep the notebook runtime alive while using the link; stopping the runtime or closing the Gradio app ends it. Re-executing the final cell closes the prior notebook-managed instance and creates a new share link.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, and FastAPI. Answer generation is local: a local instruction model loads only when hardware allows, with a grounded extractive fallback over retrieved passages otherwise. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with Gradio sharing enabled so the notebook prints a temporary HTTPS share URL that can be opened outside the notebook. The Gradio server itself stays bound to loopback and selects an available port when `GRADIO_SERVER_PORT` is unset. Keep the notebook runtime alive while using the link; stopping the runtime or closing the Gradio app ends it. Re-executing the final cell closes the prior notebook-managed instance and creates a new share link.
 
 **Text demonstration:** in the **Text conversation** tab, enter a question and press **Send** (or Enter). The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 
@@ -64,11 +64,11 @@ The notebook is ordered as follows:
 
 The database startup cell targets a Debian/Ubuntu-style Linux runtime with package-manager access. It installs PostgreSQL and builds the matching pgvector extension from source if unavailable. Unsupported or restricted runtimes stop with the unmet prerequisite; the notebook does not substitute a remote database.
 
-No Docker daemon or remote database is used. The required Cohere integration sends only PII-redacted questions and retrieved passages to its API using server-side `COHERE_API_KEY`. Cohere usage may consume account credits. Gradio's temporary share tunnel is enabled only for the UI; API, database and MCP services remain loopback-only. Internet access is needed for package/model downloads and the share tunnel.
+No Docker daemon or remote database is used. No question or retrieved passage is sent to any remote inference API; generation runs inside the local process. Gradio's temporary share tunnel is enabled only for the UI; API, database and MCP services remain loopback-only. Internet access is needed for package/model downloads and the share tunnel.
 
-## Cohere answer generation
+## Local answer generation
 
-Cohere is required for response composition. Before starting FastAPI, paste a rotated credential into the dedicated editable notebook cell; it is not printed, but do not save or commit a notebook while it contains a real key. Outside the notebook, set `COHERE_API_KEY` in the FastAPI process environment. `COHERE_MODEL` selects an available account model (default `command-a-03-2025`). The request uses temperature `0` and seed `42`; remote model output can still vary across model revisions. Questions and retrieved passages are PII-redacted before transmission, and CONNOR's grounding, citation, refusal and output-redaction checks still apply. Cohere calls may consume account credits. If the credential is missing or the service is unavailable, CONNOR fails visibly instead of silently switching to a different generator. A key exposed in chat or logs should be revoked and replaced before configuring the runtime.
+Answers are composed locally by `LocalLLMProvider` inside the existing guarded workflow. When the runtime has enough memory and a compatible instruction model is available, the model generates at temperature `0` with a fixed seed; otherwise the workflow uses the grounded extractive fallback, which stitches together sentences taken verbatim from the retrieved policy chunks and fails visibly (with coverage diagnostics) when the evidence does not support an answer. Questions and retrieved passages never leave the machine for generation, and CONNOR's grounding, citation, refusal and output-redaction checks apply to both paths. The readiness endpoint reports the active path (`answer_generation: local`, `remote_inference: false`, `answer_prompt_version`). No inference credentials exist anywhere in the repository, environment contract, or browser code.
 
 ## Local speech models
 
@@ -76,7 +76,7 @@ Cohere is required for response composition. Before starting FastAPI, paste a ro
 - **Speech recognition:** faster-whisper with GPU inference when available and explicit CPU fallback.
 - **Speech synthesis:** Kokoro, with GPU inference when available and explicit CPU fallback.
 
-No local language-model weights are loaded for answer generation. Cohere Command A is required; FastAPI fails clearly when the key is missing or the service cannot generate. Credentials stay server-side, never in browser code or tracked files. The Cohere result still passes CONNOR's same evidence-grounding, citation and PII-redaction checks.
+Local language-model weights load lazily and only when hardware detection clears the memory floor; the extractive fallback needs no weights at all. FastAPI fails visibly when neither path can produce a grounded answer. There are no generation credentials to manage, and both paths pass CONNOR's same evidence-grounding, citation and PII-redaction checks.
 
 ## Data and guardrails
 
