@@ -24,7 +24,7 @@ The notebook manages process startup, readiness checks, logs, and cleanup. Inter
 
 ## Notebook Gradio behavior
 
-`notebooks/connor_gradio_demo.py` constructs the `gr.Blocks` interface with distinct text and uploaded-audio tabs. It calls only the existing `/api/ask` and `/api/voice` routes, surfaces API failures in status fields, displays citation source metadata and route/refusal/tool details, validates upload type/size and returned WAV data, and does not implement helpdesk rules. Gradio is pinned to version 6.34.0 for launch compatibility. The notebook launches inline with `share=False` and binds Gradio to loopback; a module-level manager closes the prior notebook-owned server before re-execution.
+`notebooks/connor_gradio_demo.py` constructs the `gr.Blocks` interface with distinct text and uploaded-audio tabs. It calls only the existing `/api/ask` and `/api/voice` routes, surfaces API failures in status fields, displays citation source metadata and route/refusal/tool details, validates upload type/size and returned WAV data, and does not implement helpdesk rules. Gradio is pinned to version 5.50.0 for launch compatibility. The notebook launches inline with `share=False` and binds Gradio to loopback; a module-level manager closes the prior notebook-owned server before re-execution.
 
 Inline rendering depends on the notebook frontend's support for the Gradio inline frame and its local port routing. The project does not create a public share URL or tunnel as a fallback; if inline rendering fails, the launch error is displayed and the frontend limitation must be addressed.
 

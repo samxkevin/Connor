@@ -73,7 +73,7 @@ def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler(
     dependencies = "".join(document["cells"][3]["source"])
     assert "av>=12,<14.3" in project["project"]["optional-dependencies"]["local-voice"]
     assert "av>=12,<14.3" in project["project"]["optional-dependencies"]["test"]
-    assert '"av>=12,<14.3"' in dependencies
+    assert '"av==14.2.0"' in dependencies
 
 
 def test_cuda_quantization_install_does_not_replace_existing_torch():
@@ -97,7 +97,7 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "spec_from_file_location(\"connor_gradio_demo\"" in source
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
-    assert 'gradio==6.34.0' in project
+    assert 'gradio==5.50.0' in project
     assert "inline=True" in ui and "share=False" in ui
     assert 'server_name="127.0.0.1"' in ui
     assert "/api/ask" in ui and "/api/voice" in ui

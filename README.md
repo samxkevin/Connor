@@ -40,7 +40,7 @@ All application service listeners remain loopback-only. The browser interacts wi
 
 ## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 6.34.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The final cell launches `gr.Blocks` inline with `share=False` and binds the Gradio server to loopback. Re-executing the cell closes the notebook-managed prior Gradio instance first.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The final cell launches `gr.Blocks` inline with `share=False` and binds the Gradio server to loopback. Re-executing the cell closes the notebook-managed prior Gradio instance first.
 
 **Text demonstration:** in the **Text question** tab, enter a question and press **Submit question**. The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 

@@ -4,7 +4,7 @@
 
 ## Repository and portability
 
-- [ ] Notebook opens in a clean Python 3.12 Jupyter runtime with Gradio 6.34.0 available for inline launch.
+- [ ] Notebook opens in a clean Python 3.12 Jupyter runtime with Gradio 5.50.0 available for inline launch.
 - [ ] Notebook cells execute in order without manual source edits or external API configuration.
 - [ ] No named notebook-host SDK, secret store, or runtime-specific dependency is required.
 - [ ] PostgreSQL, MCP, and FastAPI listeners bind to loopback only; API calls honor `API_PORT`.

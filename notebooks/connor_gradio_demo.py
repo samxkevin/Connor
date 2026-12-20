@@ -230,7 +230,7 @@ class ConnorGradioUI:
             raise ValueError("GRADIO_SERVER_PORT must be an integer between 1 and 65535") from exc
         if not 1 <= port <= 65535:
             raise ValueError("GRADIO_SERVER_PORT must be between 1 and 65535")
-        # Launch arguments verified against the pinned Gradio 6.34.0 API; loopback-only.
+        # Launch arguments verified against the pinned Gradio 5.50.0 API; loopback-only.
         return self.blocks.launch(
             inline=True,
             share=False,
