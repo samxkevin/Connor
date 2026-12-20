@@ -35,18 +35,24 @@ CSS = r"""
   color-scheme:light; --bg:#f7f8f6; --surface:rgba(255,255,255,.89); --surface-solid:#fff;
   --surface-2:#eef0ee; --ink:#171b19; --muted:#68706c; --line:#d8ddda;
   --accent:#147e68; --accent-soft:rgba(20,126,104,.12); --user:#e9efec;
-  --shadow:0 26px 90px rgba(30,42,36,.09); --danger:#a03e42; --good:#147e68;
+  --shadow:0 26px 90px rgba(30,42,36,.09); --danger:#68736e; --good:#147e68;
+  --color-accent:var(--accent); --color-accent-soft:var(--accent-soft);
+  --button-primary-background-fill:var(--accent); --button-primary-background-fill-hover:var(--accent);
+  --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d;
 }
 html[data-connor-theme="dark"] {
   color-scheme:dark; --bg:#050605; --surface:rgba(15,17,16,.91); --surface-solid:#101211;
   --surface-2:#171a18; --ink:#f1f3f0; --muted:#a3aaa5; --line:#2a302c;
   --accent:#5ec9a9; --accent-soft:rgba(94,201,169,.15); --user:#18231f;
-  --shadow:0 30px 100px rgba(0,0,0,.52); --danger:#ff9d96; --good:#76d9b4;
+  --shadow:0 30px 100px rgba(0,0,0,.52); --danger:#a3aaa5; --good:#76d9b4;
+  --color-accent:var(--accent); --color-accent-soft:var(--accent-soft);
+  --button-primary-background-fill:var(--accent); --button-primary-background-fill-hover:var(--accent);
+  --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d;
 }
 html,body { min-height:100%; background:var(--bg)!important; color:var(--ink)!important; }
 body { margin:0; font-family:'Roboto Serif',Georgia,serif!important; background-image:radial-gradient(600px circle at var(--pointer-x,50%) var(--pointer-y,40%),var(--accent-soft),transparent 72%),radial-gradient(ellipse at 8% 2%,rgba(116,128,121,.08),transparent 26%); background-attachment:fixed!important; }
 #connor-atmosphere { position:fixed; inset:0; z-index:0; width:100vw; height:100vh; pointer-events:none; opacity:.36; }
-.gradio-container { position:relative; z-index:1; width:100%!important; max-width:none!important; margin:0!important; padding:clamp(14px,2.4vw,38px)!important; overflow-x:hidden!important; background:transparent!important; color:var(--ink)!important; font-family:'Roboto Serif',Georgia,serif!important; }
+.gradio-container { position:relative; z-index:1; width:100%!important; max-width:none!important; margin:0!important; padding:clamp(14px,2.4vw,38px)!important; overflow-x:hidden!important; background:transparent!important; color:var(--ink)!important; font-family:'Roboto Serif',Georgia,serif!important; --color-accent:var(--accent); --color-accent-soft:var(--accent-soft); --button-primary-background-fill:var(--accent); --button-primary-background-fill-hover:var(--accent); --button-primary-border-color:var(--accent); --button-primary-text-color:#07100d; }
 .gradio-container * { box-sizing:border-box; font-family:'Roboto Serif',Georgia,serif; font-weight:400; }
 .gradio-container > .main,.gradio-container .main,.gradio-container .wrap,.gradio-container .tabs,.gradio-container .tabitem { width:100%!important; max-width:100%!important; min-width:0!important; }
 .gradio-container h1,.gradio-container h2,.gradio-container h3,.gradio-container strong,.gradio-container b { font-weight:400!important; }
@@ -60,10 +66,24 @@ footer,.built-with,.built-with-gradio,[class*="built-with"],#settings,[aria-labe
 .connor-nav-right { display:flex; align-items:center; gap:10px; }
 #connor-theme-toggle { position:fixed; z-index:90; top:17px; right:20px; width:38px; height:38px; padding:0; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); box-shadow:0 6px 24px rgba(0,0,0,.12); font:500 17px 'Roboto Mono',monospace; cursor:pointer; backdrop-filter:blur(12px); }
 #connor-theme-toggle:hover { border-color:var(--accent); color:var(--accent); }
-.connor-intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,420px); align-items:end; gap:36px; padding:clamp(36px,6vw,82px) 0 30px; }
+.connor-intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,420px); align-items:end; gap:clamp(28px,5vw,72px); padding:clamp(42px,6vw,84px) 0 32px; }
+.connor-intro-copy { min-width:0; }
+.connor-tagline { display:flex; align-items:center; gap:12px; margin:22px 0 0; color:var(--muted); font:400 15px/1.6 'Roboto Serif',Georgia,serif; }
+.connor-tagline:before { content:""; width:24px; height:1px; flex:none; background:var(--accent); }
+.connor-intro-aside { max-width:420px; justify-self:end; margin:0 0 4px; padding:0 0 0 18px; border-left:1px solid var(--line); color:var(--muted); font:400 12px/1.9 'Roboto Mono',monospace; }
 .connor-eyebrow,.connor-kicker { color:var(--accent); font:500 10px 'Roboto Mono',monospace; letter-spacing:.16em; text-transform:uppercase; }
 .connor-intro h1 { max-width:1000px; margin:12px 0 0; color:var(--ink); font:400 clamp(36px,6.3vw,82px)/1.02 'Roboto Serif',Georgia,serif; letter-spacing:-.055em; }
-.connor-intro p { max-width:420px; margin:0 0 5px; color:var(--muted); font:400 13px/1.8 'Roboto Mono',monospace; }
+.connor-intro p { max-width:420px; margin:0; color:var(--muted); font:400 13px/1.8 'Roboto Mono',monospace; }
+.connor-chat-panel { padding:clamp(18px,2.5vw,34px)!important; }
+.connor-chatbot { min-height:0; }
+.connor-chatbot > div { border:1px solid var(--line)!important; border-radius:6px!important; background:color-mix(in srgb,var(--surface-solid) 82%,transparent)!important; }
+.connor-composer textarea,.connor-composer input { min-height:64px!important; padding:14px 16px!important; }
+.connor-compose-row { align-items:stretch!important; gap:12px!important; }
+.connor-compose-row > * { min-width:0; }
+.connor-primary,.connor-primary button,button.connor-primary,.gradio-container button.primary { min-height:60px!important; border:1px solid var(--accent)!important; border-radius:6px!important; background:var(--accent)!important; color:#07100d!important; box-shadow:none!important; font:500 11px 'Roboto Mono',monospace!important; letter-spacing:.08em; text-transform:uppercase; }
+.connor-primary:hover,.connor-primary button:hover,button.connor-primary:hover,.gradio-container button.primary:hover { background:color-mix(in srgb,var(--accent) 86%,var(--ink))!important; border-color:var(--accent)!important; }
+.gradio-container button:not(.primary) { border-color:var(--line)!important; }
+.connor-chatbot [data-testid="bot"],.connor-chatbot [data-testid="user"] { padding:16px 18px!important; border-radius:8px!important; line-height:1.75!important; }
 .connor-panel { width:100%; border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface)!important; box-shadow:var(--shadow)!important; backdrop-filter:blur(18px); padding:clamp(14px,2.2vw,30px)!important; }
 .connor-chatbot { min-height:430px; border:0!important; background:transparent!important; }
 .connor-chatbot [data-testid="bot"] { border:1px solid var(--line)!important; border-radius:2px!important; background:var(--surface-2)!important; color:var(--ink)!important; }
@@ -85,15 +105,17 @@ footer,.built-with,.built-with-gradio,[class*="built-with"],#settings,[aria-labe
 .connor-voice-status[data-state="listening"],.connor-voice-status[data-state="speaking"] { color:var(--good); }
 .connor-wave { width:100%; height:130px; display:block; margin:24px 0; border:1px solid var(--line); background:linear-gradient(90deg,var(--accent-soft),transparent 75%); }
 .connor-voice-actions { display:flex; justify-content:flex-start; gap:10px; }
-.connor-voice-actions button { padding:12px 20px; border:1px solid var(--line); border-radius:2px; background:var(--surface-solid); color:var(--ink); font:500 10px 'Roboto Mono',monospace; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
+.connor-voice-actions button { min-width:168px; min-height:48px; padding:12px 20px; border:1px solid var(--line); border-radius:6px; background:var(--surface-solid); color:var(--ink); font:500 10px 'Roboto Mono',monospace; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
 .connor-voice-actions #connor-voice-start { border-color:var(--accent); background:var(--accent); color:#06100c; }
+.connor-voice-actions #connor-voice-end { background:var(--surface-2); }
+.gradio-container [role="tab"][aria-selected="true"],.gradio-container button[role="tab"][aria-selected="true"] { color:var(--accent)!important; border-color:var(--accent)!important; box-shadow:inset 0 -2px var(--accent)!important; }
 .connor-voice-actions button:disabled { opacity:.45; cursor:not-allowed; }
 .connor-voice-log { margin-top:24px; max-height:340px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
 .connor-voice-line { padding:14px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font:400 13px/1.65 'Roboto Serif',Georgia,serif; white-space:pre-wrap; overflow-wrap:anywhere; }
 .connor-voice-line small { display:block; margin-bottom:7px; color:var(--accent); font:400 9px 'Roboto Mono',monospace; letter-spacing:.12em; text-transform:uppercase; }
 .connor-voice-error { color:var(--danger)!important; }
 .connor-caution { max-width:760px; margin-top:16px; color:var(--muted); font:400 10px/1.7 'Roboto Mono',monospace; }
-@media(max-width:760px){.gradio-container{padding:12px!important}.connor-nav{padding:10px 0 18px}.connor-sub{max-width:240px;font-size:8px}.connor-intro{grid-template-columns:1fr;gap:18px;padding:42px 0 24px}.connor-intro h1{font-size:clamp(38px,12vw,62px)}.connor-intro p{max-width:560px}.connor-panel{padding:12px!important}.connor-voice-top{flex-direction:column}.connor-voice-status{max-width:100%;text-align:left}.connor-voice-actions{flex-wrap:wrap}.connor-wave{height:100px}#connor-theme-toggle{top:11px;right:12px;width:34px;height:34px}}
+@media(max-width:760px){.gradio-container{padding:12px!important}.connor-nav{padding:10px 0 18px}.connor-intro{grid-template-columns:1fr;gap:20px;padding:42px 0 24px}.connor-intro h1{font-size:clamp(38px,12vw,62px)}.connor-intro-aside{justify-self:start;max-width:600px}.connor-tagline{margin-top:16px;font-size:14px}.connor-panel,.connor-chat-panel{padding:14px!important}.connor-compose-row{display:flex!important;flex-direction:column!important}.connor-compose-row button{width:100%!important}.connor-voice-top{flex-direction:column}.connor-voice-status{max-width:100%;text-align:left}.connor-voice-actions{flex-wrap:wrap}.connor-voice-actions button{flex:1 1 100%}.connor-wave{height:100px}#connor-theme-toggle{top:11px;right:12px;width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 """
 
@@ -112,15 +134,47 @@ APP_JS = r"""
   function status(text,state){const e=byId('connor-voice-status');if(e){e.textContent=text;e.dataset.state=state||'ready';}}
   function appendLine(who,text){const box=byId('connor-voice-log');if(!box)return;const row=document.createElement('div');row.className='connor-voice-line';const label=document.createElement('small');label.textContent=who;const body=document.createElement('div');body.textContent=text;row.append(label,body);box.appendChild(row);box.scrollTop=box.scrollHeight;}
   function stopPlayback(){if(C.audio){try{C.audio.pause();C.audio.currentTime=0;C.audio.src='';}catch(e){}C.audio=null;}if(C.audioUrl){URL.revokeObjectURL(C.audioUrl);C.audioUrl=null;}}
-  async function createSession(){const probe=await fetch('/connor-voice/health',{method:'GET',cache:'no-store',credentials:'same-origin'});if(!probe.ok){const body=(await probe.text()).slice(0,180);throw new Error('Voice routes are not reachable on this Gradio runtime: GET /connor-voice/health returned HTTP '+probe.status+(body?' · '+body:'' )+'. Re-run the final notebook cell and open its newest share URL.');}const r=await fetch('/connor-voice/session',{method:'POST',cache:'no-store',credentials:'same-origin'});if(!r.ok){const body=(await r.text()).slice(0,180);throw new Error('Voice session creation returned HTTP '+r.status+(body?' · '+body:'' )+'. Check the notebook server log and refresh the newest share URL.');}const j=await r.json();if(!j.session_id)throw new Error('Voice service did not create a session.');return j.session_id;}
+  async function fetchDeadline(url,options,ms,label){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...options,signal:ctl.signal});}catch(e){if(ctl.signal.aborted)throw new Error(label+' timed out after '+Math.round(ms/1000)+' seconds. Check the share connection and try again.');throw e;}finally{clearTimeout(timer);}}
+  async function createSession(){const opts={cache:'no-store',credentials:'same-origin'};const probe=await fetchDeadline('/connor-voice/health',{...opts,method:'GET'},10000,'Voice service check');if(!probe.ok){const body=(await probe.text()).slice(0,180);throw new Error('Voice service check returned HTTP '+probe.status+(body?' · '+body:'' )+'.');}const r=await fetchDeadline('/connor-voice/session',{...opts,method:'POST'},10000,'Voice session creation');if(!r.ok){const body=(await r.text()).slice(0,180);throw new Error('Voice session creation returned HTTP '+r.status+(body?' · '+body:'' )+'.');}const j=await r.json();if(!j.session_id)throw new Error('Voice service did not create a session.');return j.session_id;}
   function chooseMime(){const m=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'];for(const t of m){try{if(MediaRecorder.isTypeSupported(t))return t;}catch(e){}}return '';}
   function draw(){if(!C.active||!C.analyser)return;const canvas=byId('connor-voice-wave');if(!canvas)return;const ctx=canvas.getContext('2d'),w=canvas.width=canvas.clientWidth*devicePixelRatio,h=canvas.height=canvas.clientHeight*devicePixelRatio;const a=new Uint8Array(C.analyser.fftSize);C.analyser.getByteTimeDomainData(a);let rms=0;for(const x of a){const v=(x-128)/128;rms+=v*v;}rms=Math.sqrt(rms/a.length);ctx.clearRect(0,0,w,h);ctx.strokeStyle=getComputedStyle(root).getPropertyValue('--accent');ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();for(let i=0;i<a.length;i++){const x=i*w/(a.length-1),y=h/2+(a[i]-128)*h*.34/128;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();C.rms=rms;C.raf=requestAnimationFrame(draw);}
   function startRecording(){if(!C.active||C.recorder||!C.stream)return;const mime=chooseMime();let rec;try{rec=new MediaRecorder(C.stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:undefined);}catch(e){status('This browser cannot record a supported microphone format.','error');return;}C.recorder=rec;C.chunks=[];C.startedAt=Date.now();rec.ondataavailable=e=>{if(e.data&&e.data.size)C.chunks.push(e.data);};rec.onstop=()=>{const type=rec.mimeType||mime||'application/octet-stream',blob=new Blob(C.chunks,{type});C.recorder=null;C.chunks=[];if(blob.size<256){if(C.active)status('No clear speech detected — listening again','listening');return;}sendTurn(blob,type);};rec.start(200);status('Speech detected · recording','speech');}
   function stopRecording(){if(C.recorder&&C.recorder.state==='recording')try{C.recorder.stop();}catch(e){C.recorder=null;}}
   async function sendTurn(blob,mime){if(!C.active||C.processing)return;C.processing=true;const id=String(++C.turn);status('Processing your request…','processing');const ctl=new AbortController();C.request=ctl;try{const res=await fetch('/connor-voice/turn',{method:'POST',headers:{'Content-Type':mime,'X-Connor-Session':C.session,'X-Connor-Turn':id},body:blob,credentials:'same-origin',signal:ctl.signal});const data=await res.json().catch(()=>({detail:'Voice server returned invalid data.'}));if(!res.ok)throw new Error(data.detail||('Voice request failed (HTTP '+res.status+').'));if(!C.active||id!==String(C.turn))return;if(data.received_audio_bytes!==blob.size)throw new Error('Audio byte-count verification failed. Please try again.');if(data.transcript)appendLine('YOU',data.transcript);if(data.answer){appendLine('CONNOR',data.answer);C.lastAnswer=data.answer;}if(data.citations&&data.citations.length){appendLine('SOURCES',data.citations.map(x=>[x.title,x.section,x.source_path].filter(Boolean).join(' · ')).join('\n'));}appendLine('AGENT ACTIVITY','Route: '+(data.route||'unknown')+' · '+(data.refusal?'Guardrail refusal':'response approved')+' · '+((data.tools&&data.tools.length)?'Tools: '+data.tools.join(', '):'No MCP tools were required.'));if(data.audio_base64){const raw=atob(data.audio_base64),arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);const wav=new Blob([arr],{type:data.audio_mime_type||'audio/wav'});C.audioUrl=URL.createObjectURL(wav);C.audio=new Audio(C.audioUrl);C.audio.onplay=()=>status('CONNOR is speaking · speak to interrupt','speaking');C.audio.onended=()=>{stopPlayback();if(C.active)status('Listening for your next question','listening');};await C.audio.play();}else status('Answer ready · listening again','listening');}catch(e){if(e.name!=='AbortError'&&C.active){status(e.message||'Voice request failed.','error');appendLine('VOICE ERROR',e.message||'Voice request failed.');}}finally{C.processing=false;C.request=null;if(C.active&&(!C.audio||C.audio.paused)&&byId('connor-voice-status')?.dataset.state==='processing')status('Listening for your next question','listening');}}
-  async function start(){if(C.active)return;status('Requesting microphone permission…','requesting');try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone capture requires a secure browser origin.');C.session=await createSession();C.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});const AC=window.AudioContext||window.webkitAudioContext;C.ctx=new AC();await C.ctx.resume();C.source=C.ctx.createMediaStreamSource(C.stream);C.analyser=C.ctx.createAnalyser();C.analyser.fftSize=1024;C.source.connect(C.analyser);let calibration=[];const samples=new Uint8Array(C.analyser.fftSize);for(let i=0;i<12;i++){C.analyser.getByteTimeDomainData(samples);let sum=0;for(const x of samples){const v=(x-128)/128;sum+=v*v;}calibration.push(Math.sqrt(sum/samples.length));await new Promise(r=>setTimeout(r,35));}calibration.sort((a,b)=>a-b);C.noiseFloor=Math.max(.003,calibration[Math.floor(calibration.length*.5)]||.003);C.startThreshold=Math.max(.012,C.noiseFloor*3.4);C.stopThreshold=Math.max(.008,C.noiseFloor*1.8);C.bargeThreshold=Math.max(.035,C.noiseFloor*4.5);C.active=true;C.ending=false;C.turn=0;C.speechSince=0;C.silenceSince=0;C.bargeSince=0;const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st)st.disabled=true;if(en)en.disabled=false;status('Listening · speak naturally','listening');draw();C.vad=setInterval(()=>{if(!C.active||!C.analyser)return;const r=C.rms||0,now=performance.now();if(C.audio&&!C.audio.paused){if(r>C.bargeThreshold){if(!C.bargeSince)C.bargeSince=now;if(now-C.bargeSince>380){stopPlayback();C.bargeSince=0;C.speechSince=now;startRecording();status('Interrupted · listening','interrupted');}}else C.bargeSince=0;return;}if(C.processing)return;if(!C.recorder){if(r>C.startThreshold){if(!C.speechSince){C.speechSince=now;startRecording();}if(now-C.speechSince>120){status('Speech detected · recording','speech');C.silenceSince=0;}}else C.speechSince=0;}else{if(r<C.stopThreshold){if(!C.silenceSince)C.silenceSince=now;if(now-C.silenceSince>720){C.speechSince=0;C.silenceSince=0;stopRecording();}}else C.silenceSince=0;if(C.startedAt&&Date.now()-C.startedAt>18000)stopRecording();}},70);}catch(e){const message=e.message||'Microphone permission failed.';console.error('[CONNOR voice]',message,e);status(message,'error');appendLine('VOICE DIAGNOSTIC',message);if(C.session){fetch('/connor-voice/session/'+encodeURIComponent(C.session),{method:'DELETE',credentials:'same-origin'}).catch(()=>{});C.session='';}stopTracks();}}
+  async function start(){
+    if(C.active||C.starting)return;
+    C.starting=true;const token=C.startToken=(C.startToken||0)+1;
+    const st=byId('connor-voice-start'),en=byId('connor-voice-end');
+    if(st)st.disabled=true;if(en)en.disabled=false;
+    status('Connecting to the voice service…','connecting');
+    try{
+      if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone capture requires a secure browser origin.');
+      C.session=await createSession();
+      if(token!==C.startToken||!C.starting){const staleSession=C.session;C.session='';if(staleSession)fetch('/connor-voice/session/'+encodeURIComponent(staleSession),{method:'DELETE',credentials:'same-origin'}).catch(()=>{});return;}
+      status('Waiting for microphone permission…','requesting');
+      const mic=navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      mic.then(stream=>{if(token!==C.startToken||!C.starting)stream.getTracks().forEach(t=>t.stop());}).catch(()=>{});
+      let micTimer,stream;try{stream=await Promise.race([mic,new Promise((_,reject)=>{micTimer=setTimeout(()=>reject(new Error('Microphone permission is taking too long. Allow microphone access in the browser prompt, or press End session and retry.')),30000);})]);}finally{clearTimeout(micTimer);}
+      if(token!==C.startToken||!C.starting){stream.getTracks().forEach(t=>t.stop());return;}
+      C.stream=stream;
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('This browser does not support live audio capture.');
+      C.ctx=new AC();let audioTimer;try{await Promise.race([C.ctx.resume(),new Promise((_,reject)=>{audioTimer=setTimeout(()=>reject(new Error('Browser audio could not start. Check microphone permissions and retry.')),8000);})]);}finally{clearTimeout(audioTimer);}
+      if(token!==C.startToken||!C.starting)return;
+      C.source=C.ctx.createMediaStreamSource(C.stream);C.analyser=C.ctx.createAnalyser();C.analyser.fftSize=1024;C.source.connect(C.analyser);
+      let calibration=[];const samples=new Uint8Array(C.analyser.fftSize);for(let i=0;i<12;i++){C.analyser.getByteTimeDomainData(samples);let sum=0;for(const x of samples){const v=(x-128)/128;sum+=v*v;}calibration.push(Math.sqrt(sum/samples.length));await new Promise(r=>setTimeout(r,35));}
+      calibration.sort((a,b)=>a-b);C.noiseFloor=Math.max(.003,calibration[Math.floor(calibration.length*.5)]||.003);C.startThreshold=Math.max(.012,C.noiseFloor*3.4);C.stopThreshold=Math.max(.008,C.noiseFloor*1.8);C.bargeThreshold=Math.max(.035,C.noiseFloor*4.5);
+      C.starting=false;C.active=true;C.ending=false;C.turn=0;C.speechSince=0;C.silenceSince=0;C.bargeSince=0;
+      status('Listening · speak naturally','listening');draw();
+      C.vad=setInterval(()=>{if(!C.active||!C.analyser)return;const r=C.rms||0,now=performance.now();if(C.audio&&!C.audio.paused){if(r>C.bargeThreshold){if(!C.bargeSince)C.bargeSince=now;if(now-C.bargeSince>380){stopPlayback();C.bargeSince=0;C.speechSince=now;startRecording();status('Interrupted · listening','interrupted');}}else C.bargeSince=0;return;}if(C.processing)return;if(!C.recorder){if(r>C.startThreshold){if(!C.speechSince){C.speechSince=now;startRecording();}if(now-C.speechSince>120){status('Speech detected · recording','speech');C.silenceSince=0;}}else C.speechSince=0;}else{if(r<C.stopThreshold){if(!C.silenceSince)C.silenceSince=now;if(now-C.silenceSince>720){C.speechSince=0;C.silenceSince=0;stopRecording();}}else C.silenceSince=0;if(C.startedAt&&Date.now()-C.startedAt>18000)stopRecording();}},70);
+    }catch(e){
+      if(token!==C.startToken)return;
+      C.starting=false;const message=e.message||'Microphone permission failed.';console.error('[CONNOR voice]',message,e);status(message,'error');appendLine('VOICE DIAGNOSTIC',message);
+      if(C.session){fetch('/connor-voice/session/'+encodeURIComponent(C.session),{method:'DELETE',credentials:'same-origin'}).catch(()=>{});C.session='';}
+      stopTracks();if(st)st.disabled=false;if(en)en.disabled=true;
+    }
+  }
   function stopTracks(){if(C.stream)C.stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});C.stream=null;if(C.source)try{C.source.disconnect();}catch(e){}C.source=null;C.analyser=null;if(C.ctx){C.ctx.close().catch(()=>{});C.ctx=null;}if(C.raf)cancelAnimationFrame(C.raf);if(C.vad)clearInterval(C.vad);C.vad=null;}
-  async function end(){if(!C.active&&!C.session)return;C.ending=true;C.active=false;if(C.request)C.request.abort();stopPlayback();if(C.recorder&&C.recorder.state==='recording'){C.recorder.onstop=null;try{C.recorder.stop();}catch(e){}}stopTracks();const sid=C.session;C.session='';if(sid)try{await fetch('/connor-voice/session/'+encodeURIComponent(sid),{method:'DELETE',credentials:'same-origin'});}catch(e){}const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st)st.disabled=false;if(en)en.disabled=true;status('Session ended · microphone released','ended');C.ending=false;}
+  async function end(){if(!C.active&&!C.session&&!C.starting)return;C.ending=true;C.starting=false;C.startToken=(C.startToken||0)+1;C.active=false;if(C.request)C.request.abort();stopPlayback();if(C.recorder&&C.recorder.state==='recording'){C.recorder.onstop=null;try{C.recorder.stop();}catch(e){}}stopTracks();const sid=C.session;C.session='';if(sid)try{await fetch('/connor-voice/session/'+encodeURIComponent(sid),{method:'DELETE',credentials:'same-origin'});}catch(e){}const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st)st.disabled=false;if(en)en.disabled=true;status('Session ended · microphone released','ended');C.ending=false;}
   function bindVoice(){const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st&&!st.dataset.bound){st.dataset.bound='1';st.addEventListener('click',start);}if(en&&!en.dataset.bound){en.dataset.bound='1';en.addEventListener('click',end);}}
   bindTheme();bindVoice();new MutationObserver(()=>{bindTheme();bindVoice();}).observe(document.body,{childList:true,subtree:true});
 }
@@ -207,13 +261,13 @@ class ConnorGradioUI:
         return demo
 
     def _build_ui(self, gr):
-        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div><div class="connor-name">CONNOR</div><div class="connor-sub">Workplace support, grounded in your policies</div></div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button></div></header><section class="connor-intro"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p>Ask about HR policies, your demo employee services, or IT support. Answers are routed through CONNOR’s guarded agent with Cohere response generation, local policy retrieval, and verified tool activity.</p></section></div>""")
+        gr.HTML("""<div class="connor-shell"><header class="connor-nav"><div class="connor-brand"><div class="connor-mark">C</div><div class="connor-name">CONNOR</div></div><div class="connor-nav-right"><button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button></div></header><section class="connor-intro"><div class="connor-intro-copy"><div class="connor-eyebrow">People · Policy · IT</div><h1>Your workplace helpdesk, thoughtfully connected.</h1><p class="connor-tagline">Workplace support, grounded in your policies.</p></div><p class="connor-intro-aside">Ask about HR policies, your demo employee services, or IT support. CONNOR connects local policy retrieval and verified tools with guarded Cohere responses.</p></section></div>""")
         with gr.Tabs():
             with gr.Tab("Text conversation"):
-                with gr.Column(elem_classes=["connor-panel"]):
-                    chatbot = gr.Chatbot(type="messages", height=560, show_label=False,
+                with gr.Column(elem_classes=["connor-panel", "connor-chat-panel"]):
+                    chatbot = gr.Chatbot(type="messages", height=520, show_label=False,
                                          elem_classes=["connor-chatbot"], placeholder="<strong>Start with a question</strong><br>Try annual leave, your leave balance, or assigned IT assets.")
-                    with gr.Row():
+                    with gr.Row(elem_classes=["connor-compose-row"]):
                         message = gr.Textbox(label="Message CONNOR", placeholder="How do I request annual leave?", lines=2, scale=8, elem_classes=["connor-composer"], container=True)
                         send = gr.Button("Send", variant="primary", scale=1, elem_classes=["connor-primary"])
                     with gr.Row(elem_classes=["connor-examples"]):

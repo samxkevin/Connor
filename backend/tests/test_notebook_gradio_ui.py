@@ -127,7 +127,7 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     tabs = [item for item in components if isinstance(item, Container) and item.args]
     labels = [tab.args[0] for tab in tabs if tab.args[0] in {"Text conversation", "Continuous voice", "Upload a recording"}]
     assert labels == ["Text conversation", "Continuous voice", "Upload a recording"]
-    chatbots = [item for item in components if isinstance(item, Component) and item.kwargs.get("height") == 560]
+    chatbots = [item for item in components if isinstance(item, Component) and item.kwargs.get("height") == 520]
     assert chatbots and "messages" == chatbots[0].kwargs["type"]
     html_blocks = [item for item in components if isinstance(item, Component) and item.args and isinstance(item.args[0], str)]
     voice_markup = next(item.args[0] for item in html_blocks if "connor-voice-start" in item.args[0])
@@ -143,6 +143,12 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert "#connor-atmosphere" in ui.blocks.kwargs["css"] and "--pointer-x" in ui.blocks.kwargs["css"]
     assert "font:400 clamp" in ui.blocks.kwargs["css"] and "font:800" not in ui.blocks.kwargs["css"]
     assert "footer" in ui.blocks.kwargs["css"]
+    assert "--button-primary-background-fill:var(--accent)" in ui.blocks.kwargs["css"]
+    assert "connor-intro-copy" in ui.blocks.kwargs["css"] and "connor-tagline" in ui.blocks.kwargs["css"]
+    assert "connor-compose-row" in ui.blocks.kwargs["css"] and "min-height:60px" in ui.blocks.kwargs["css"]
+    assert "orange" not in ui.blocks.kwargs["css"].lower()
+    assert "C.starting" in ui.blocks.kwargs["js"] and "fetchDeadline" in ui.blocks.kwargs["js"]
+    assert "Microphone permission is taking too long" in ui.blocks.kwargs["js"]
     assert "min-width:0" in ui.blocks.kwargs["css"] and "max-width" in ui.blocks.kwargs["css"]
     assert "/connor-voice/health" in ui.blocks.kwargs["js"]
     ui.close()
