@@ -68,14 +68,7 @@ No Docker daemon or remote database is used. The optional Cohere integration sen
 
 ## Answer generation and optional Cohere configuration
 
-The local backend is the default and uses greedy decoding for repeatable generation. To opt into Cohere, configure `COHERE_API_KEY` in the Python process environment **before starting FastAPI**; never paste credentials into notebook source, a tracked file, browser code, or a URL. For an interactive notebook, run this in a temporary cell before the FastAPI startup cell, then do not save the entered value or cell output:
-
-```python
-import getpass, os
-os.environ["COHERE_API_KEY"] = getpass.getpass("Cohere API key: ")
-```
-
-`COHERE_MODEL` can select another model available to the account; the default is `command-a-03-2025`. The request uses temperature `0` and seed `42`, but remote model output can still vary across provider/model revisions. Only PII-redacted questions and retrieved policy text are sent, and CONNOR's answer grounding, citation, refusal, and output-redaction checks still apply. Remote use may consume account credits. A key pasted into chat or logs should be revoked and replaced before configuring the runtime.
+The local backend is the default and uses greedy decoding for repeatable generation. To opt into Cohere, use the dedicated editable key cell immediately before FastAPI startup. Paste a rotated key into its empty string and run it; the cell does not print the value. Never save or commit the notebook while it contains a real key. Outside the notebook, configure `COHERE_API_KEY` in the FastAPI process environment. `COHERE_MODEL` can select another model available to the account; the default is `command-a-03-2025`. The request uses temperature `0` and seed `42`, but remote model output can still vary across provider/model revisions. Only PII-redacted questions and retrieved policy text are sent, and CONNOR's answer grounding, citation, refusal, and output-redaction checks still apply. Remote use may consume account credits. A key pasted into chat or logs should be revoked and replaced before configuring the runtime.
 
 ## Local models
 

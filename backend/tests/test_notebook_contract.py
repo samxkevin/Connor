@@ -116,3 +116,17 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "CONNOR_API_URL" not in source
     assert "ANTHROPIC_API_KEY" not in source
     assert "OPENAI_API_KEY" not in source
+
+
+def test_notebook_has_direct_edit_key_cell_before_fastapi_and_in_saved_copy():
+    for path in (NOTEBOOK, ROOT / "f2b945b9-connor" / "notebooks" / "Connor_Gradio_Demo.ipynb"):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        cells = document["cells"]
+        startup = next(i for i, cell in enumerate(cells) if cell["cell_type"] == "markdown" and "".join(cell.get("source", [])).startswith("## 9. FastAPI startup"))
+        candidates = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and 'COHERE_API_KEY = ""' in "".join(cell.get("source", []))]
+        assert len(candidates) == 1
+        key_cell = candidates[0]
+        assert key_cell.get("outputs", []) == []
+        source = "".join(key_cell["source"])
+        assert 'os.environ["COHERE_API_KEY"] = COHERE_API_KEY.strip()' in source
+        assert "getpass" not in source

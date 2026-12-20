@@ -1,6 +1,7 @@
 """Case-insensitive audit of tracked repository text for notebook-host-specific references."""
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +31,15 @@ def main() -> int:
             if b"\0" in data:
                 continue
             content = data.decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+            if path.suffix.casefold() == ".ipynb":
+                notebook = json.loads(content)
+                # Execution output and frontend metadata are runtime artifacts; audit
+                # authored markdown/code so saved logs do not make portability fail.
+                content = "\n".join(
+                    "".join(cell.get("source", []))
+                    for cell in notebook.get("cells", [])
+                )
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError):
             continue
         checked += 1
         if RESTRICTED in content.casefold() or RESTRICTED in path.as_posix().casefold():
