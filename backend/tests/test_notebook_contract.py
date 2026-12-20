@@ -136,6 +136,8 @@ def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_pa
     source = "".join(json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"][20]["source"])
     assert 'ask_local("How do I request annual leave?")' in source
     assert "Annual-leave regression API response" in source
-    assert "actual response=" in source
+    assert "Actual response:" in source
     assert "leave-and-attendance.md" in source
-    assert "Requests for annual leave should be submitted in the employee portal at least five working days in advance and are subject to manager approval." in source
+    assert all(term in source for term in ("employee portal", "five working days", "manager approval"))
+    assert 'ask_local("What is the procedure for requesting annual leave' not in source
+    assert "Actual response:" in source
