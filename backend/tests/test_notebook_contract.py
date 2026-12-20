@@ -118,18 +118,18 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "OPENAI_API_KEY" not in source
 
 
-def test_notebook_has_direct_edit_key_cell_before_fastapi_and_in_saved_copy():
+def test_notebook_prompts_securely_for_cohere_key_before_fastapi_and_in_saved_copy():
     for path in (NOTEBOOK, ROOT / "f2b945b9-connor" / "notebooks" / "Connor_Gradio_Demo.ipynb"):
         document = json.loads(path.read_text(encoding="utf-8"))
         cells = document["cells"]
         startup = next(i for i, cell in enumerate(cells) if cell["cell_type"] == "markdown" and "".join(cell.get("source", [])).startswith("## 9. FastAPI startup"))
-        candidates = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and 'COHERE_API_KEY = ""' in "".join(cell.get("source", []))]
+        candidates = [cell for cell in cells[:startup] if cell["cell_type"] == "code" and "getpass.getpass" in "".join(cell.get("source", []))]
         assert len(candidates) == 1
         key_cell = candidates[0]
         assert key_cell.get("outputs", []) == []
         source = "".join(key_cell["source"])
-        assert 'os.environ["COHERE_API_KEY"] = COHERE_API_KEY.strip()' in source
-        assert "getpass" not in source
+        assert 'os.environ["COHERE_API_KEY"] = cohere_key' in source
+        assert "input hidden" in source and 'COHERE_API_KEY = ""' not in source
 
 
 def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_payload():
