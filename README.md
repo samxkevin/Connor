@@ -40,7 +40,7 @@ All listeners remain loopback-only. Gradio sharing is disabled; browser audio go
 
 ## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with `share=False`, loopback binding, and automatic port selection when `GRADIO_SERVER_PORT` is unset. Re-executing the final cell closes the prior notebook-managed instance.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The interface launches inline with Gradio sharing enabled so the notebook prints a temporary HTTPS share URL that can be opened outside the notebook. The Gradio server itself stays bound to loopback and selects an available port when `GRADIO_SERVER_PORT` is unset. Keep the notebook runtime alive while using the link; stopping the runtime or closing the Gradio app ends it. Re-executing the final cell closes the prior notebook-managed instance and creates a new share link.
 
 **Text demonstration:** in the **Text conversation** tab, enter a question and press **Send** (or Enter). The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 
@@ -64,7 +64,7 @@ The notebook is ordered as follows:
 
 The database startup cell targets a Debian/Ubuntu-style Linux runtime with package-manager access. It installs PostgreSQL and builds the matching pgvector extension from source if unavailable. Unsupported or restricted runtimes stop with the unmet prerequisite; the notebook does not substitute a remote database.
 
-No Docker daemon, remote database, hosted API URL, API key, paid inference endpoint, public listener, tunnel, or Gradio share URL is used. Internet access is needed for initial open-source package and model-weight downloads. Inference remains local; there is no remote fallback.
+No Docker daemon, remote database, hosted API URL, API key, or paid inference endpoint is used. Gradio's temporary share tunnel is enabled only to provide the requested public UI link; API, database and MCP services remain loopback-only and the browser reaches backend routes through the Gradio UI. Internet access is needed for initial open-source package and model-weight downloads and for the share tunnel. Inference remains local; there is no remote fallback.
 
 ## Local models
 

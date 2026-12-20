@@ -104,7 +104,7 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
     assert 'gradio==5.50.0' in project
-    assert "inline=True" in ui and "share=False" in ui and "debug=True" in ui
+    assert "inline=True" in ui and "share=True" in ui and "debug=True" in ui
     assert "getUserMedia" in ui and "MediaRecorder" in ui and "AudioContext" in ui
     assert "localStorage" in ui and "connor-voice/turn" in ui
     assert "connor-voice/session" in ui and "received_audio_bytes" in ui

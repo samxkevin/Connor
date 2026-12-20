@@ -12,7 +12,7 @@ The primary demonstration runs all required components inside one interactive Ju
 - Local speech recognition and synthesis.
 - A notebook-embedded Gradio Blocks interface, with UI callbacks running in the notebook kernel and making requests only to the loopback API.
 
-The notebook manages process startup, readiness checks, logs, and cleanup. Internal application service listeners use loopback addresses. PostgreSQL and MCP are not exposed as public services. No external API, hosted database, Docker daemon, API key, tunnel, reverse proxy, or paid inference service is part of the primary demonstration.
+The notebook manages process startup, readiness checks, logs, and cleanup. Internal application service listeners use loopback addresses. PostgreSQL and MCP are not exposed as public services. The user-facing Gradio app uses Gradio's temporary HTTPS share tunnel to provide an externally accessible UI link; its same-origin voice routes proxy only to the local guarded API. No external API, hosted database, Docker daemon, API key, or paid inference service is part of the primary demonstration.
 
 ## Request paths
 
@@ -24,7 +24,7 @@ The notebook manages process startup, readiness checks, logs, and cleanup. Inter
 
 ## Notebook Gradio behavior
 
-`notebooks/connor_gradio_demo.py` builds a custom responsive workspace: conversational text history, source cards, truthful route/tool/refusal activity, expandable advanced details, separate continuous-voice and file-upload modes, and a local-storage-persisted Light/Dark theme. The voice routes are attached to the Gradio FastAPI app and use same-origin relative requests; they forward to only the existing guarded `/api/ask` and `/api/voice` endpoints. UI callbacks do not duplicate agent logic. The server binds to loopback with `share=False`; port selection is automatic unless explicitly configured. Notebook re-execution closes the previous UI before starting another.
+`notebooks/connor_gradio_demo.py` builds a custom responsive workspace: conversational text history, source cards, truthful route/tool/refusal activity, expandable advanced details, separate continuous-voice and file-upload modes, and a local-storage-persisted Light/Dark theme. The voice routes are attached to the Gradio FastAPI app and use same-origin relative requests; they forward to only the existing guarded `/api/ask` and `/api/voice` endpoints. UI callbacks do not duplicate agent logic. The server binds to loopback with Gradio sharing enabled; Gradio prints a temporary public HTTPS URL, while port selection is automatic unless explicitly configured. Keep the notebook runtime active to keep the share link available. Notebook re-execution closes the previous UI and its link before starting another.
 
 Inline rendering and microphone permission depend on the notebook frontend and secure-origin browser permissions. If the interface cannot be rendered or the microphone is denied, errors are shown; the text mode and upload fallback remain available when the API is running.
 
@@ -44,7 +44,7 @@ The existing database schema is preserved. Notebook initialization enables the `
 - **MCP:** independent service process on loopback. Readiness uses the MCP protocol to initialize a session and discover the allowlisted leave, asset, and ticket tools.
 - **FastAPI:** independent local API process on loopback, with configurable `API_PORT`. Readiness requires the policy schema and successful MCP tool discovery.
 - **Notebook UI:** Gradio Blocks server and callbacks run in the notebook runtime, bind to loopback, and call only loopback FastAPI. Gradio sharing remains disabled; repeated execution closes the prior notebook-owned server.
-- **Public sharing:** disabled. `share=False`; there is no public listener or external tunnel.
+- **Share link:** Gradio temporary sharing is enabled for the user-facing interface. It does not expose PostgreSQL, MCP, or FastAPI directly; those remain loopback-only. The link exists only while the notebook UI/runtime remains active.
 
 ## Safety and evidence limits
 

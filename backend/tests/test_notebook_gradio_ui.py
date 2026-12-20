@@ -285,7 +285,7 @@ def test_launch_is_loopback_nonshared_and_reexecution_closes_previous_server(mon
     first_blocks = FakeBlocks.instances[-1]
     assert isinstance(first, FakeBlocks)
     assert first_blocks.launch_args == {
-        "inline": True, "share": False, "server_name": "127.0.0.1", "server_port": None,
+        "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": None,
         "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
     }
     second = ui_module.launch_notebook_ui(gradio_module=FakeGradio)

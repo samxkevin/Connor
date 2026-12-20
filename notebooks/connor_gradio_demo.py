@@ -400,7 +400,7 @@ class ConnorGradioUI:
         else:
             port = None
         return self.blocks.launch(
-            inline=True, share=False, server_name="127.0.0.1", server_port=port,
+            inline=True, share=True, server_name="127.0.0.1", server_port=port,
             prevent_thread_lock=True, show_error=True, debug=True, quiet=False,
         )
 

@@ -8,8 +8,8 @@
 - [ ] Notebook cells execute in order without manual source edits or external API configuration.
 - [ ] No named notebook-host SDK, secret store, or runtime-specific dependency is required.
 - [ ] PostgreSQL, MCP, and FastAPI listeners bind to loopback only; API calls honor `API_PORT`.
-- [ ] Primary interface is a custom Gradio Blocks conversational workspace, launched inline with `share=False` and loopback-only binding; callbacks call FastAPI, not database/MCP ports.
-- [ ] No public share URL or external tunnel is created.
+- [ ] Primary interface is a custom Gradio Blocks conversational workspace, launched inline with Gradio temporary sharing enabled; callbacks call FastAPI, not database/MCP ports.
+- [ ] Gradio prints an HTTPS share URL; API/database/MCP remain loopback-only and the temporary link expires when the runtime/UI stops.
 - [ ] Process startup is idempotent and cleanup only terminates processes started by the notebook.
 - [ ] Logs and runtime artifacts stay in ignored local folders.
 
