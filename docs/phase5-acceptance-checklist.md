@@ -4,11 +4,11 @@
 
 ## Repository and portability
 
-- [ ] Notebook opens in a clean Python 3 Jupyter runtime with standard ipywidgets rendering support.
+- [ ] Notebook opens in a clean Python 3.12 Jupyter runtime with Gradio 6.34.0 available for inline launch.
 - [ ] Notebook cells execute in order without manual source edits or external API configuration.
 - [ ] No named notebook-host SDK, secret store, or runtime-specific dependency is required.
 - [ ] PostgreSQL, MCP, and FastAPI listeners bind to loopback only; API calls honor `API_PORT`.
-- [ ] Primary interface is notebook-native; browser communication uses Jupyter widget comms, not service-port requests.
+- [ ] Primary interface is Gradio Blocks, launched inline with `share=False` and loopback-only binding; callbacks call FastAPI, not database/MCP ports.
 - [ ] No public listener, sharing URL, tunnel, or reverse proxy is used.
 - [ ] Process startup is idempotent and cleanup only terminates processes started by the notebook.
 - [ ] Logs and runtime artifacts stay in ignored local folders.
@@ -25,7 +25,7 @@
 | Embeddings | Six Markdown sources indexed with actual 384-dimensional sentence-transformer output | NOT RUN |
 | Vector retrieval | Real pgvector similarity query returns source filename and section | NOT RUN |
 | Local LLM | Selected model, hardware, load time, memory footprint, generation time and CUDA peak recorded | NOT RUN |
-| Notebook widgets | Text submission and file upload controls render in the actual Jupyter frontend | NOT RUN |
+| Gradio interface | Inline Blocks renders; text and audio tabs, status, citations and response controls are visible | NOT RUN |
 
 ## Automated acceptance checks
 
@@ -43,21 +43,21 @@ The notebook's Section 10 executes real requests through FastAPI and LangGraph a
 | PII redaction | Synthetic email/phone values are redacted before TTS input | NOT RUN |
 | Ticket creation | MCP inserts a ticket; generated identifier is queried from PostgreSQL | NOT RUN |
 
-Widget unit tests with mocked responses do not satisfy these service acceptance checks.
+Gradio callback tests with mocked responses do not satisfy these service acceptance checks.
 
 ## Human-recorded voice acceptance
 
 Use a genuine human-recorded file made on the user's device. Do not use a synthetic fixture for this interactive check. Record each stage independently:
 
-- [ ] Upload an actual WAV, MP3, WebM, MP4, or M4A sample through the notebook FileUpload control; note chosen format and size.
-- [ ] Confirm upload bytes reached the kernel and were posted to the local `POST /api/voice` endpoint.
+- [ ] Upload an actual WAV, MP3, WebM, MP4, or M4A sample through Gradio's recorded-audio file upload; note chosen format and size.
+- [ ] Confirm the Gradio callback posted the upload to the local `POST /api/voice` endpoint.
 - [ ] Confirm actual local STT produced a transcript and compare it with the recording.
 - [ ] Confirm the same guarded LangGraph workflow returned the answer, citations, route, refusal status, and MCP tools.
 - [ ] Confirm PII redaction was applied before synthesis (use synthetic content only).
 - [ ] Confirm local Kokoro TTS generated a WAV returned from the API.
 - [ ] Play the inline notebook WAV and manually record whether it is audible and intelligible.
 
-The notebook does not include a browser microphone recorder. The user's human-recorded file is uploaded through the widget. Mocked unit tests and model interface inspection do not mark any of these live stages as passed.
+The notebook does not include a browser microphone recorder. The user's human-recorded file is uploaded through the Gradio file input. Mocked unit tests and model interface inspection do not mark any of these live stages as passed.
 
 ## Automated tests and evidence
 
@@ -76,7 +76,6 @@ The default unit suite skips database integration tests unless explicitly enable
 - The database installation cell currently requires a Debian/Ubuntu-style Linux environment with package-manager privileges.
 - First execution requires network access to install open-source dependencies and download public model weights.
 - Model loading and performance depend on available RAM, VRAM, CUDA, and audio codec support.
-- Widget rendering depends on the Jupyter frontend having standard widget-manager support. No public-interface fallback is provided.
-- The retained Gradio helper is optional; it is not the primary interface and remote use requires a separately verified authenticated route.
+- Inline Gradio rendering depends on the notebook frontend supporting the embedded Gradio frame and local port routing. No public-share or tunnel fallback is provided.
 - The current guardrails are heuristic and the employee identity is fixed synthetic context, not production authentication.
 - No permanent cloud service, production deployment, or real-employee access is implemented or claimed.

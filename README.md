@@ -2,7 +2,7 @@
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding & **R**esolution.
 
-CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using standard Jupyter widgets. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local LLM inference, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime.
+CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demonstration is a self-contained notebook using an inline Gradio Blocks interface. PostgreSQL with pgvector, a separate MCP Streamable HTTP process, FastAPI, LangGraph, local embeddings, local LLM inference, local speech recognition/synthesis, and the notebook UI run inside the notebook runtime.
 
 > **Synthetic data only.** E102 and E103 are demonstration employee records. The fixed E102 context is not employee authentication or authorization for real employee data. Do not use real HR records.
 
@@ -10,7 +10,7 @@ CONNOR is a synthetic HR/IT helpdesk engineering demonstration. Its primary demo
 
 ```mermaid
 flowchart TB
-  B[Notebook browser output: ipywidgets]
+  B[Notebook-embedded Gradio Blocks]
   K[Jupyter Python kernel]
   API[FastAPI on loopback, configured API_PORT]
   LG[Existing guarded LangGraph workflow]
@@ -20,7 +20,7 @@ flowchart TB
   RAG[Local embedding and retrieval]
   PG[(Local PostgreSQL + pgvector)]
   MCP[MCP Streamable HTTP process on 127.0.0.1:8001]
-  B <-->|Jupyter widget comms; uploaded file bytes| K
+  B <-->|Gradio UI events and results| K
   K -->|POST /api/ask or /api/voice| API
   API --> LG
   LG --> RAG
@@ -31,27 +31,27 @@ flowchart TB
   API --> STT
   API --> TTS
   API -->|answer, citations, transcript, WAV bytes| K
-  K -->|widget text and inline audio output| B
+  K -->|Gradio answer, citations and audio output| B
   K --- PG
   K --- MCP
 ```
 
-All application service listeners remain loopback-only. The browser interacts with widget controls through the normal Jupyter widget mechanism; it does not issue HTTP requests to service ports. The Python kernel sends requests to the configured local FastAPI endpoint. No tunnel, reverse proxy, public listener, sharing URL, or named notebook-host integration is used.
+All application service listeners remain loopback-only. The browser interacts with the inline Gradio interface, whose Python callbacks send requests to the configured local FastAPI endpoint; browser-side code does not call the API, MCP, or database ports directly. No tunnel, reverse proxy, public listener, sharing URL, or named notebook-host integration is used.
 
-## First run: notebook-native interface
+## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3 Jupyter environment and run all cells from top to bottom. The runtime installs `ipywidgets` with the other notebook dependencies and then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if a different local port is needed. The last cell displays the primary notebook-native interface.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 6.34.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The final cell launches `gr.Blocks` inline with `share=False` and binds the Gradio server to loopback. Re-executing the cell closes the notebook-managed prior Gradio instance first.
 
-**Text demonstration:** enter a question in **Question** and press **Submit text**. The kernel posts JSON to `POST /api/ask`; the output shows the answer, citations, route, refusal status, and MCP tool names.
+**Text demonstration:** in the **Text question** tab, enter a question and press **Submit question**. The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 
-**Voice demonstration:** record a genuine audio sample on your device using a voice you are comfortable sharing, then upload the file using **Choose recorded audio** and press **Submit uploaded audio**. WAV, MP3, WebM, MP4, and M4A are accepted by the widget where the installed local decoder supports the codec. The Python kernel submits the bytes as multipart form data to `POST /api/voice`. The returned transcript, guarded answer, citations/details, and inline generated WAV player appear in the notebook. The widget does not record from the browser microphone.
+**Audio demonstration:** record a sample on your device, then upload it in **Upload recorded audio** and press **Submit audio**. WAV, MP3, WebM, MP4, and M4A are supported where the local decoder supports the codec. The callback sends multipart data to the existing `POST /api/voice`; the interface displays transcript, guarded answer, citations/details, and returned WAV playback. The Gradio interface does not record from a microphone.
 
-If the Jupyter frontend cannot render widgets, it lacks widget-manager support; use a Jupyter frontend with standard ipywidgets support. There is no public-UI fallback. The existing Gradio module remains optional (`backend[gradio-ui]`) for environments with a verified authenticated route to the local service; it is not the primary notebook interface and is not guaranteed to work in generic remote Jupyter.
+The browser communicates with the Gradio interface only; the Python callback sends requests to the loopback FastAPI service. The UI uses `share=False`; no public URL, tunnel, paid hosting, or third-party widget manager is needed. A notebook frontend must be able to render inline Gradio output. Launch exceptions are printed in the final cell. Construction and CI tests do not prove that a remote notebook browser can render the iframe or that local model/audio inference works.
 
 The notebook is ordered as follows:
 
 1. Hardware and runtime detection.
-2. Dependency installation, including notebook widgets without replacing the existing CUDA PyTorch build.
+2. Dependency installation, including Gradio without replacing the existing CUDA PyTorch build.
 3. Repository checkout and automated unit tests.
 4. Local PostgreSQL and actual pgvector installation/startup.
 5. Existing schema initialization and synthetic E102/E103 records.
@@ -60,7 +60,7 @@ The notebook is ordered as follows:
 8. Local instruction model selection, real model load and generation benchmark.
 9. FastAPI startup and readiness checks on configurable `API_PORT`.
 10. Automated integration and acceptance checks.
-11. Notebook-native text and human-recorded audio-file interface.
+11. Gradio Blocks text and human-recorded audio-file interface.
 
 The database startup cell targets a Debian/Ubuntu-style Linux runtime with package-manager access. It installs PostgreSQL and builds the matching pgvector extension from source if unavailable. Unsupported or restricted runtimes stop with the unmet prerequisite; the notebook does not substitute a remote database.
 
@@ -79,7 +79,7 @@ Model weights are loaded in the notebook runtime. The notebook performs a real g
 
 The notebook seeds only synthetic E102/E103 employee rows and the demo laptop asset. It indexes all six Markdown files in `data/policies/` using local sentence-transformer embeddings. PostgreSQL stores the 384-dimensional vectors, policy section, source filename, content hash, and embedding model. Retrieval uses pgvector cosine similarity.
 
-The existing LangGraph workflow remains the single guarded path for text and voice. It retains input validation, prompt-injection checks, HR/IT scope checks, employee-ID boundaries, retrieved-document screening, evidence conflict checks, answer-grounding checks, source citations, MCP routing, and output PII redaction. The local TTS adapter receives only the redacted final answer. Voice uses the existing FastAPI `/api/voice` endpoint; notebook widgets do not implement helpdesk logic.
+The existing LangGraph workflow remains the single guarded path for text and voice. It retains input validation, prompt-injection checks, HR/IT scope checks, employee-ID boundaries, retrieved-document screening, evidence conflict checks, answer-grounding checks, source citations, MCP routing, and output PII redaction. The local TTS adapter receives only the redacted final answer. Voice uses the existing FastAPI `/api/voice` endpoint; Gradio callbacks do not implement helpdesk logic.
 
 These controls are deterministic safeguards and heuristics, not a security certification or proof of semantic entailment. The fixed E102 identity is not user authentication. The demo must not be connected to real employee data.
 
@@ -93,9 +93,9 @@ python -m pytest -q -c backend/pyproject.toml backend/tests
 
 The notebook also runs unit tests before starting its local database and MCP processes, then performs local acceptance requests through FastAPI and LangGraph. Those checks verify annual-leave citations, unsupported-policy refusal, E102 balance through MCP/PostgreSQL, E103 denial, prompt-injection and out-of-scope refusals, PII redaction, and a generated ticket persisted in PostgreSQL.
 
-Voice acceptance must record each stage separately: (1) a genuine human-recorded file was uploaded, (2) local STT produced and was checked against the recording, (3) the guarded workflow returned its answer/citations/route/refusal/tool details, (4) PII redaction was applied before TTS, (5) local TTS generated the WAV, and (6) the WAV was played and judged intelligible. Mocked tests, widget construction, and API fixtures do not verify these live stages.
+Voice acceptance must record each stage separately: (1) a genuine human-recorded file was uploaded, (2) local STT produced and was checked against the recording, (3) the guarded workflow returned its answer/citations/route/refusal/tool details, (4) PII redaction was applied before TTS, (5) local TTS generated the WAV, and (6) the WAV was played and judged intelligible. Mocked tests, Gradio construction, and API fixtures do not verify these live stages.
 
-**Verification boundary:** no fresh interactive Jupyter/GPU/database/voice session is implied by automated test results. Do not infer real model download/generation, local STT/TTS, browser widget rendering, or audible playback from unit tests or CI.
+**Verification boundary:** no fresh interactive Jupyter/GPU/database/voice session is implied by automated test results. Do not infer real model download/generation, local STT/TTS, inline Gradio rendering, or audible playback from unit tests or CI.
 
 ## Repository layout
 
@@ -110,7 +110,7 @@ backend/
   app/voice/       Local STT, audio validation and local TTS
   tests/           Unit, notebook, runtime and service-integration tests
 data/policies/     Six synthetic Markdown policy sources
-notebooks/         Notebook, native widget UI, and optional Gradio helper
+notebooks/         Notebook and Gradio Blocks API client
 docs/              Architecture and acceptance evidence
 frontend/           Optional existing secondary web client
 ```

@@ -34,7 +34,7 @@ def test_notebook_contains_all_runtime_sections_and_no_saved_outputs():
         "Local LLM loading and measured memory benchmark",
         "FastAPI startup",
         "Automated integration and acceptance checks",
-        "Notebook-native text and audio-file interface",
+        "Notebook-embedded Gradio text and audio interface",
     ]
     for section in required:
         assert section.lower() in markdown.lower()
@@ -86,18 +86,19 @@ def test_cuda_quantization_install_does_not_replace_existing_torch():
     assert '"bitsandbytes>=0.45"' not in dependencies
 
 
-def test_notebook_native_widgets_are_primary_and_api_port_is_configurable():
+def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    source = "\n".join(
-        "".join(cell.get("source", []))
-        for cell in document["cells"]
-    )
+    source = "\n".join("".join(cell.get("source", [])) for cell in document["cells"])
     project = (ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8")
+    ui = (ROOT / "notebooks" / "connor_gradio_demo.py").read_text(encoding="utf-8")
     assert "127.0.0.1:8001" in source
     assert 'API_URL = f"http://127.0.0.1:{API_PORT}"' in source
-    assert "create_notebook_ui(API_URL)" in source
-    assert "ipywidgets>=8.1,<9" in source and "ipywidgets" in project
-    assert "demo.launch" not in source
+    assert "launch_notebook_ui(API_URL)" in source
+    assert "ipywidgets" not in source and "connor_widgets" not in source
+    assert 'gradio==6.34.0' in project
+    assert "inline=True" in ui and "share=False" in ui
+    assert 'server_name="127.0.0.1"' in ui
+    assert "/api/ask" in ui and "/api/voice" in ui
     assert "127.0.0.1:8000" not in source
     assert "CONNOR_API_URL" not in source
     assert "ANTHROPIC_API_KEY" not in source

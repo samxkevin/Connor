@@ -10,23 +10,23 @@ The primary demonstration runs all required components inside one interactive Ju
 - Local sentence-transformer embeddings and policy retrieval.
 - Local instruction-tuned LLM inference.
 - Local speech recognition and synthesis.
-- A notebook-native `ipywidgets` interface. The browser and kernel communicate through the normal Jupyter widget mechanism; only the kernel calls the loopback API.
+- A notebook-embedded Gradio Blocks interface, with UI callbacks running in the notebook kernel and making requests only to the loopback API.
 
 The notebook manages process startup, readiness checks, logs, and cleanup. Internal application service listeners use loopback addresses. PostgreSQL and MCP are not exposed as public services. No external API, hosted database, Docker daemon, API key, tunnel, reverse proxy, or paid inference service is part of the primary demonstration.
 
 ## Request paths
 
-**Text policy request:** notebook text widget → Jupyter widget comm → Python kernel → `POST /api/ask` on configured loopback FastAPI → request validation → existing LangGraph validation/injection/scope checks → local sentence-transformer embedding → PostgreSQL/pgvector cosine retrieval → retrieved-source screening and conflict checks → local LLM generation → answer-grounding and citation checks → PII redaction → kernel renders answer/citations/details in notebook output.
+**Text policy request:** inline Gradio text tab → Python callback in the notebook kernel → `POST /api/ask` on configured loopback FastAPI → request validation → existing LangGraph validation/injection/scope checks → local sentence-transformer embedding → PostgreSQL/pgvector cosine retrieval → retrieved-source screening and conflict checks → local LLM generation → answer-grounding and citation checks → PII redaction → Gradio renders answer/citations/details.
 
-**Employee lookup or ticket:** notebook text widget → kernel → `POST /api/ask` → same LangGraph validation and authorization path → official MCP SDK Streamable HTTP client → independent MCP process → parameterized PostgreSQL operation → validated tool result → PII redaction → notebook output. Employee identity is taken from service configuration, never a tool argument. E102/E103 are synthetic records only.
+**Employee lookup or ticket:** Gradio text callback → `POST /api/ask` → same LangGraph validation and authorization path → official MCP SDK Streamable HTTP client → independent MCP process → parameterized PostgreSQL operation → validated tool result → PII redaction → Gradio output. Employee identity is taken from service configuration, never a tool argument. E102/E103 are synthetic records only.
 
-**Uploaded voice request:** a human records an audio file on their device and uploads it with the notebook file-upload widget → bytes travel through Jupyter widget comms to the Python kernel → kernel posts multipart file bytes to `POST /api/voice` on configured loopback FastAPI → MIME/size/audio decoding checks → local faster-whisper transcription → the same guarded LangGraph request function used by text → local policy retrieval and MCP operations as routed → PII-redacted answer → local Kokoro synthesis → response transcript, citations/details, and WAV bytes returned to the kernel → inline notebook audio player. No browser microphone recording, direct browser request to the API port, browser speech-recognition, remote TTS, public URL, or tunnel is configured.
+**Uploaded voice request:** a human records an audio file on their device and uploads it through Gradio's file control → Python callback posts multipart file bytes to `POST /api/voice` on configured loopback FastAPI → MIME/size/audio decoding checks → local faster-whisper transcription → the same guarded LangGraph request function used by text → local policy retrieval and MCP operations as routed → PII-redacted answer → local Kokoro synthesis → response transcript, citations/details, and WAV bytes returned to the callback → Gradio audio output. This interface does not record from a microphone. Browser code does not call the API port; no browser speech-recognition, remote TTS, public URL, or tunnel is configured.
 
-## Notebook widget behavior
+## Notebook Gradio behavior
 
-`notebooks/connor_widgets.py` builds the text control, separate submit button, single-file upload control, separate voice submit button, transcript/answer/citation/detail outputs, and inline WAV player. It accepts the ipywidgets 8 tuple-style upload value and the older mapping-style value, extracts actual file bytes, enforces the 20 MiB API input limit, and maps WAV/MP3/WebM/MP4/M4A extensions to FastAPI-supported MIME types. It does not write uploads or response audio to visible temporary paths, and it does not display base64 as text. The UI uses only loopback API URLs and honors the configured `API_PORT`.
+`notebooks/connor_gradio_demo.py` constructs the `gr.Blocks` interface with distinct text and uploaded-audio tabs. It calls only the existing `/api/ask` and `/api/voice` routes, surfaces API failures in status fields, displays citation source metadata and route/refusal/tool details, validates upload type/size and returned WAV data, and does not implement helpdesk rules. Gradio is pinned to version 6.34.0 for launch compatibility. The notebook launches inline with `share=False` and binds Gradio to loopback; a module-level manager closes the prior notebook-owned server before re-execution.
 
-If the notebook frontend lacks widget-manager support, controls may not render. The notebook reports this requirement in its instructions and does not silently fall back to a public interface. The retained Gradio helper is an optional secondary UI only for an environment with a verified authenticated route to its loopback listener; generic remote Jupyter does not guarantee that route.
+Inline rendering depends on the notebook frontend's support for the Gradio inline frame and its local port routing. The project does not create a public share URL or tunnel as a fallback; if inline rendering fails, the launch error is displayed and the frontend limitation must be addressed.
 
 ## Local model execution
 
@@ -43,11 +43,11 @@ The existing database schema is preserved. Notebook initialization enables the `
 - **PostgreSQL:** local database process; the notebook verifies the extension version, schema, synthetic seed rows, configured port, and loopback listener.
 - **MCP:** independent service process on loopback. Readiness uses the MCP protocol to initialize a session and discover the allowlisted leave, asset, and ticket tools.
 - **FastAPI:** independent local API process on loopback, with configurable `API_PORT`. Readiness requires the policy schema and successful MCP tool discovery.
-- **Notebook UI:** widget callbacks execute in the Python kernel and send requests only to loopback FastAPI.
-- **Optional Gradio:** secondary helper only; remote access requires an independently verified authenticated notebook proxy. It is not used by the primary notebook path.
+- **Notebook UI:** Gradio Blocks server and callbacks run in the notebook runtime, bind to loopback, and call only loopback FastAPI. The inline notebook launch uses `share=False`; repeated execution closes the prior notebook-owned server.
+- **Public sharing:** disabled. No tunnel, hosted UI, or remote Gradio share is used.
 
 ## Safety and evidence limits
 
 The policy answer checks are lexical/numeric grounding heuristics, not formal semantic entailment. Prompt-injection and HR/IT scope checks are deterministic and cannot guarantee complete detection. PII patterns may miss unrecognized formats or over-redact normal text. The fixed E102 context and demo token are not employee authentication. Use synthetic records only.
 
-Automated widget and API tests use mocked HTTP responses and establish payload handling, not browser rendering. The notebook's automated service acceptance makes real local API, database, and MCP calls. GPU model loading and memory measurements are only known after the notebook executes in the target runtime. A genuine uploaded recording, local STT, guarded live response, redaction before TTS, local TTS generation, and audible playback each require interactive verification; none is auto-marked as passed.
+Automated Gradio callback and API tests use mocked HTTP responses and establish payload handling, not inline browser rendering. The notebook's automated service acceptance makes real local API, database, and MCP calls. GPU model loading and memory measurements are only known after the notebook executes in the target runtime. A genuine uploaded recording, local STT, guarded live response, redaction before TTS, local TTS generation, and audible playback each require interactive verification; none is auto-marked as passed.
