@@ -94,6 +94,8 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "127.0.0.1:8001" in source
     assert 'API_URL = f"http://127.0.0.1:{API_PORT}"' in source
     assert "launch_notebook_ui(API_URL)" in source
+    assert "spec_from_file_location(\"connor_gradio_demo\"" in source
+    assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
     assert 'gradio==6.34.0' in project
     assert "inline=True" in ui and "share=False" in ui
