@@ -55,6 +55,10 @@ def test_notebook_selects_one_matching_postgres_cluster_and_checks_loopback():
     assert "will not be modified" in setup
     assert "current_setting('listen_addresses')" in setup
     assert 'allowed_listeners = {"localhost", "127.0.0.1", "::1"}' in setup
+    assert '"apt-get", "update"]' in setup
+    assert '"apt-get", "install", "-y", "postgresql"' in setup
+    assert '"-qq"' not in setup
+    assert "result.returncode" in setup and "Review the complete command output above" in setup
 
 
 def test_pyav_constraint_uses_a_wheel_available_release_with_expected_resampler():
