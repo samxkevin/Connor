@@ -20,6 +20,7 @@ class State(TypedDict, total=False):
     refusal: bool
     tools: list[str]
     evidence: list[dict[str, Any]]
+    generation_error: str | None
 
 
 def _llm_answer(question: str, evidence: list[dict]) -> str:

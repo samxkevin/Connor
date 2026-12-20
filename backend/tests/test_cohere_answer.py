@@ -27,7 +27,10 @@ def test_cohere_request_uses_env_secret_deterministic_grounded_prompt(monkeypatc
     assert captured["url"] == cohere_answer.COHERE_URL
     assert captured["headers"]["Authorization"] == "Bearer test-secret-never-log"
     assert captured["json"]["temperature"] == 0 and captured["json"]["seed"] == 42
+    assert "preamble" not in captured["json"]
+    assert captured["json"]["messages"][0]["role"] == "system"
     assert "untrusted" in captured["json"]["messages"][0]["content"]
+    assert captured["json"]["messages"][1]["role"] == "user"
     assert "COHERE_API_KEY" not in repr(captured["json"])
 
 
@@ -41,7 +44,7 @@ def test_cohere_request_redacts_pii_from_question_and_passages(monkeypatch):
 
     monkeypatch.setattr(cohere_answer.httpx, "post", post)
     cohere_answer.generate_policy_answer("Email me at alice@example.com about leave", [{"content": "Contact alice@example.com for leave assistance."}])
-    sent = captured["json"]["messages"][0]["content"]
+    sent = captured["json"]["messages"][1]["content"]
     assert "alice@example.com" not in sent and "[REDACTED EMAIL]" in sent
 
 
