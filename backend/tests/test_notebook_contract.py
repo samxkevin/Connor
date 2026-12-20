@@ -137,6 +137,10 @@ def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_pa
     assert 'ask_local("How do I request annual leave?")' in source
     assert "Annual-leave regression API response" in source
     assert "Actual response:" in source
+    assert "generation_diagnostics" in source
+    assert "fresh_api_runtime.start_api()" in source
+    assert "gpu_runtime_restarted" in source
+    assert '"git", "fetch"' in source
     assert "leave-and-attendance.md" in source
     assert all(term in source for term in ("employee portal", "five working days", "manager approval"))
     assert 'ask_local("What is the procedure for requesting annual leave' not in source
