@@ -36,17 +36,17 @@ flowchart TB
   K --- MCP
 ```
 
-All application service listeners remain loopback-only. The browser interacts with the inline Gradio interface, whose Python callbacks send requests to the configured local FastAPI endpoint; browser-side code does not call the API, MCP, or database ports directly. No tunnel, reverse proxy, public listener, sharing URL, or named notebook-host integration is used.
+Application service listeners remain loopback-only. The notebook Gradio UI optionally exposes a temporary public share URL for demonstration; its Python callbacks send requests to the configured loopback FastAPI endpoint, and browser-side code does not call API, MCP, or database ports directly. Anyone with the temporary share URL can access the demo, so use synthetic data only and keep the notebook runtime running during the demonstration.
 
 ## First run: embedded Gradio interface
 
-Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The final cell launches `gr.Blocks` inline with `share=False` and binds the Gradio server to loopback. Re-executing the cell closes the notebook-managed prior Gradio instance first.
+Open `notebooks/Connor_Gradio_Demo.ipynb` in a Python 3.12 Jupyter environment and run all cells from top to bottom. The notebook installs Gradio 5.50.0 with the local dependencies, then starts local PostgreSQL/pgvector, MCP, embeddings, the local model benchmark, and FastAPI. The API listens on loopback at `API_PORT` (default `8000`); configure `API_PORT` in the kernel environment before starting Jupyter if needed. The final cell launches `gr.Blocks` inline with Gradio sharing enabled and binds the Gradio server to loopback; Gradio provides a temporary share URL (typically expiring after one week). Re-executing the cell closes the notebook-managed prior Gradio instance first.
 
 **Text demonstration:** in the **Text question** tab, enter a question and press **Submit question**. The Python callback posts JSON to the existing `POST /api/ask`; the interface shows the answer, citations/source paths, route, refusal state, MCP tools, and request status.
 
 **Audio demonstration:** record a sample on your device, then upload it in **Upload recorded audio** and press **Submit audio**. WAV, MP3, WebM, MP4, and M4A are supported where the local decoder supports the codec. The callback sends multipart data to the existing `POST /api/voice`; the interface displays transcript, guarded answer, citations/details, and returned WAV playback. The Gradio interface does not record from a microphone.
 
-The browser communicates with the Gradio interface only; the Python callback sends requests to the loopback FastAPI service. The UI uses `share=False`; no public URL, tunnel, paid hosting, or third-party widget manager is needed. A notebook frontend must be able to render inline Gradio output. Launch exceptions are printed in the final cell. Construction and CI tests do not prove that a remote notebook browser can render the iframe or that local model/audio inference works.
+The browser communicates with the Gradio interface only; the Python callback sends requests to the loopback FastAPI service. The UI uses Gradio’s temporary public share link for external demonstration; the link works only while the notebook runtime and app remain active. No paid hosting or third-party widget manager is needed. A notebook frontend must be able to render inline Gradio output. Launch exceptions are printed in the final cell. Construction and CI tests do not prove that a remote notebook browser can render the iframe or that local model/audio inference works.
 
 The notebook is ordered as follows:
 

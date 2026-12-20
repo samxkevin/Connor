@@ -104,8 +104,9 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "traceback.print_exc()" in source
     assert "ipywidgets" not in source and "connor_widgets" not in source
     assert 'gradio==5.50.0' in project
-    assert "inline=True" in ui and "share=False" in ui
+    assert "inline=True" in ui and "share=True" in ui and "debug=True" in ui
     assert 'server_name="127.0.0.1"' in ui
+    assert "pyright: ignore[reportMissingImports]" in source
     assert "/api/ask" in ui and "/api/voice" in ui
     assert "127.0.0.1:8000" not in source
     assert "CONNOR_API_URL" not in source

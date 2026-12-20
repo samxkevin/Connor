@@ -230,14 +230,15 @@ class ConnorGradioUI:
             raise ValueError("GRADIO_SERVER_PORT must be an integer between 1 and 65535") from exc
         if not 1 <= port <= 65535:
             raise ValueError("GRADIO_SERVER_PORT must be between 1 and 65535")
-        # Launch arguments verified against the pinned Gradio 5.50.0 API; loopback-only.
+        # Launch arguments verified against the pinned Gradio 5.50.0 API; loopback-bound; public sharing enabled by request.
         return self.blocks.launch(
             inline=True,
-            share=False,
+            share=True,
             server_name="127.0.0.1",
             server_port=port,
             prevent_thread_lock=True,
             show_error=True,
+            debug=True,
             quiet=False,
         )
 
@@ -259,7 +260,7 @@ def close_notebook_ui() -> None:
 
 
 def launch_notebook_ui(api_url: str | None = None, **kwargs: Any):
-    """Replace the prior notebook server, then launch one inline non-shared UI."""
+    """Replace the prior notebook server, then launch an inline UI with a temporary share URL."""
     global _ACTIVE_UI
     with _LAUNCH_LOCK:
         close_notebook_ui()

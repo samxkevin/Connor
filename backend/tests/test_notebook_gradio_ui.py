@@ -217,13 +217,13 @@ def test_api_json_and_audio_payload_validation():
     ui.close()
 
 
-def test_launch_is_loopback_non_shared_and_reexecution_closes_previous_server(monkeypatch):
+def test_launch_is_loopback_shared_and_reexecution_closes_previous_server(monkeypatch):
     first = ui_module.launch_notebook_ui(gradio_module=FakeGradio)
     first_blocks = FakeBlocks.instances[-1]
     assert isinstance(first, FakeBlocks)
     assert first_blocks.launch_args == {
-        "inline": True, "share": False, "server_name": "127.0.0.1", "server_port": 7860,
-        "prevent_thread_lock": True, "show_error": True, "quiet": False,
+        "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": 7860,
+        "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False,
     }
     second = ui_module.launch_notebook_ui(gradio_module=FakeGradio)
     assert isinstance(second, FakeBlocks)

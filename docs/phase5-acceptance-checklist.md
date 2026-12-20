@@ -8,8 +8,8 @@
 - [ ] Notebook cells execute in order without manual source edits or external API configuration.
 - [ ] No named notebook-host SDK, secret store, or runtime-specific dependency is required.
 - [ ] PostgreSQL, MCP, and FastAPI listeners bind to loopback only; API calls honor `API_PORT`.
-- [ ] Primary interface is Gradio Blocks, launched inline with `share=False` and loopback-only binding; callbacks call FastAPI, not database/MCP ports.
-- [ ] No public listener, sharing URL, tunnel, or reverse proxy is used.
+- [ ] Primary interface is Gradio Blocks, launched inline with temporary sharing enabled and loopback-only server binding; callbacks call FastAPI, not database/MCP ports.
+- [ ] Gradio temporary share URL opens externally while the notebook runtime is active; backend services remain loopback-only and only synthetic data is used.
 - [ ] Process startup is idempotent and cleanup only terminates processes started by the notebook.
 - [ ] Logs and runtime artifacts stay in ignored local folders.
 
@@ -76,6 +76,6 @@ The default unit suite skips database integration tests unless explicitly enable
 - The database installation cell currently requires a Debian/Ubuntu-style Linux environment with package-manager privileges.
 - First execution requires network access to install open-source dependencies and download public model weights.
 - Model loading and performance depend on available RAM, VRAM, CUDA, and audio codec support.
-- Inline Gradio rendering depends on the notebook frontend supporting the embedded Gradio frame and local port routing. No public-share or tunnel fallback is provided.
+- Inline Gradio rendering depends on the notebook frontend supporting the embedded Gradio frame and local port routing. Use the temporary Gradio share URL for the live browser demonstration; it is available only while the notebook runtime stays active.
 - The current guardrails are heuristic and the employee identity is fixed synthetic context, not production authentication.
 - No permanent cloud service, production deployment, or real-employee access is implemented or claimed.
