@@ -162,6 +162,34 @@ def test_cash_payout_on_resignation_refuses_without_policy_support():
     assert "contact hr" in answer
 
 
+def test_generic_paid_mention_does_not_establish_payout_policy():
+    """D5 edge case: payroll text mentioning employees being paid is not payout policy.
+
+    A generic occurrence of "paid" must never satisfy the payout-evidence
+    focus check - the resignation cash-payout question must still refuse.
+    """
+    payroll_evidence = {
+        "title": "Payroll",
+        "section": "Pay schedule",
+        "content": (
+            "Employees are paid monthly on the last working day of each month. "
+            "Salaries are paid by bank transfer into the account registered "
+            "with payroll. Payslips are issued through the employee portal."
+        ),
+        "score": 0.95,
+    }
+    from app.providers.extractive import generate_extractive_answer
+
+    question = "Can unused annual leave be paid out as cash when I resign?"
+    assert generate_extractive_answer(question, [payroll_evidence]) == ""
+    result = _graph(evidence=(payroll_evidence,)).invoke({"question": question})
+    assert result["route"] == "rag"
+    assert result["refusal"] is True
+    assert result["generation_error"] == "empty_response"
+    answer = result["answer"].lower()
+    assert "couldn" in answer and "verify" in answer
+
+
 def test_cash_payout_answered_when_policy_actually_supports_it():
     """Positive control: the refusal is evidence-sensitive, not a hard block."""
     payout_policy = {

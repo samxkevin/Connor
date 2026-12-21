@@ -28,8 +28,12 @@ _PAYOUT_QUESTION = re.compile(
     r"\b(?:payouts?|pay\s*out|paid\s*out|cash\s*out|cash\s+payout|resign\w*|severance|termination)\b",
     re.IGNORECASE,
 )
+# Evidence must describe an actual payout/settlement rule. Generic money
+# words ("paid", "cash", "compensation", bare "termination") appear in
+# payroll or employment text and must never establish payout policy on
+# their own - only payout-specific language does.
 _PAYOUT_EVIDENCE = re.compile(
-    r"\b(?:payouts?|paid|cash|resign\w*|severance|termination|compensat\w*)\b",
+    r"\b(?:payouts?|pay\s*out|paid\s*out|pays?\s+out|resign\w*|severance|settle\w*)\b",
     re.IGNORECASE,
 )
 

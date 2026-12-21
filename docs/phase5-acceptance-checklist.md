@@ -66,16 +66,20 @@ Exact user steps: run `notebooks/Connor_Gradio_Demo.ipynb` on Python 3.12 Jupyte
 Actual results from the repair worktree (Python 3.11 sandbox venv, `pytest -p no:cacheprovider`):
 
 ```text
-Unit/API/notebook suite (ports free):   117 passed, 0 skipped, 3 deselected (integration)
-Integration suite (RUN_DB_INTEGRATION=1):  3 passed (live PostgreSQL/pgvector + separate MCP)
-Combined:                                 120 passed, 0 skipped
-New regression battery (D1–D6):           13 passed (backend/tests/test_final_regressions.py)
+Unit/API/notebook suite (ports free):   119 passed, 0 skipped, 3 deselected (integration)
+Integration suite (RUN_DB_INTEGRATION=1):  3 passed (live PostgreSQL/pgvector + separate MCP,
+                                          index scenario isolated in a disposable database)
+Combined:                                 122 passed, 0 skipped
+Regression battery (D1–D6 + payout edge): 14 passed (backend/tests/test_final_regressions.py)
+Notebook contract (branch anchor check):   passed (backend/tests/test_notebook_contract.py)
 Frontend (npm test):                      7 passed (3 files); biome lint clean; tsc --noEmit clean; next build succeeded
 Ruff (no repo config, default rules):     64 findings at baseline ca8666b, 64 after repair (0 introduced)
-Live policy index after integration run:  policy_chunks = 7 (snapshot/restore isolation verified)
+Active index after integration run:      policy_chunks rows/indexes/sequence fingerprint
+                                          byte-identical (7 rows, max id 17, 3 indexes,
+                                          sequence (1, False)); no connor_itest_* leftover
 ```
 
-The destructive index test now snapshots `policy_chunks` and restores it in `finally` (row-count asserted), so integration runs never drop or replace a user's active policy data.
+The destructive index test now runs entirely inside a **disposable database** created for the test (`CREATE DATABASE connor_itest_<pid>_<uuid>` on the same server, pgvector enabled there, `settings.database_url` monkeypatched, dropped with `DROP DATABASE ... WITH (FORCE)` afterwards). The configured database's active `policy_chunks` table is never dropped, recreated, or written; the test fingerprints its rows, index definitions and sequence before/after and asserts them identical, and asserts no disposable database remains.
 
 **No Phase 5 live check is marked passed by code existence alone.** Every PASS above names the operation that ran. Remaining NOT VERIFIED items: clean Jupyter notebook run, real MiniLM/LLM/ASR/TTS weights, human microphone audio.
 

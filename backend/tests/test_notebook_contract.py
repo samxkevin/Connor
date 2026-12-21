@@ -151,3 +151,27 @@ def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_pa
     assert all(term in source for term in ("employee portal", "five working days", "manager approval"))
     assert 'ask_local("What is the procedure for requesting annual leave' not in source
     assert "Actual response:" in source
+
+
+def test_notebook_checkout_targets_repair_branch_with_d1_d7_commit_anchor():
+    """A fresh notebook run must clone the repair branch and require the D1-D7 commit.
+
+    Regression for the branch-mismatch defect: cell 5 used to hardcode the
+    baseline branch, so a fresh checkout would silently run without the
+    D1-D7 repairs.
+    """
+    document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    checkout_cells = [
+        cell
+        for cell in document["cells"]
+        if cell["cell_type"] == "code" and 'BRANCH = ' in "".join(cell.get("source", []))
+    ]
+    assert len(checkout_cells) == 1, "expected exactly one repository-checkout cell"
+    checkout = "".join(checkout_cells[0]["source"])
+    assert 'BRANCH = "arena/connor-final-fixes"' in checkout
+    assert 'START_COMMIT = "91c5852496346a429d9afb03b54abae8ff0a85ee"' in checkout
+    # The required-commit verification must still guard the checkout:
+    assert "merge-base" in checkout and "START_COMMIT" in checkout
+    assert "D1-D7 repair commit {START_COMMIT} is not in checkout history" in checkout
+    # No stale baseline anchor may remain anywhere in the notebook:
+    assert "arena/ca2cc9d2-connor" not in NOTEBOOK.read_text(encoding="utf-8")

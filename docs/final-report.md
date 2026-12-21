@@ -1,7 +1,7 @@
 # CONNOR final defect repair report
 
 **Baseline:** branch `arena/ca2cc9d2-connor` @ `ca8666ba7db8f0dc0ff65f471ab4b6913259f7ce` (unchanged).
-**Repair:** branch `arena/connor-final-fixes`, commit `91c5852496346a429d9afb03b54abae8ff0a85ee` (+ this docs commit), branched from the exact baseline in a fresh worktree at `/home/user/Connor/repair`.
+**Repair:** branch `arena/connor-final-fixes` — `91c5852496346a429d9afb03b54abae8ff0a85ee` (D1–D7 fixes + regression battery), `9e778ea` (report), plus the post-inspection fixes below — branched from the exact baseline in a fresh worktree at `/home/user/Connor/repair`.
 **Date:** 2026-12-20. **Environment:** clean Linux sandbox, Python 3.11 venv, PostgreSQL/pgvector (pgserver), no GPU.
 
 Scope of this report: defects D1–D7 (plus the test-isolation defect found during repair), their regression evidence, full test results, live-runtime measurements, and an explicit list of what remains NOT VERIFIED. No stage is claimed passed from code existence alone.
@@ -32,7 +32,7 @@ Scope of this report: defects D1–D7 (plus the test-isolation defect found duri
 
 ### D5 — cash-payout-on-resignation answered with unrelated annual-leave text
 - **Root cause:** the grounded extractive fallback only checked lexical coverage; a payout question overlapped annual-leave wording ("paid", "unused days") and could be answered with unrelated sentences — and legitimately-supported answers were refused when borrowed history inflated the coverage requirement.
-- **Fix (evidence-sensitive, no threshold lowered):** in `backend/app/providers/extractive.py`, a payout/resignation-focused question requires at least one retrieved passage matching payout evidence (`payout|paid|cash|resign*|severance|termination|compensat*`); otherwise the workflow takes its existing `empty_response` refusal path. Positive control proves the refusal is evidence-sensitive: with a policy passage that genuinely covers payout-on-termination, the same question answers.
+- **Fix (evidence-sensitive, no threshold lowered):** in `backend/app/providers/extractive.py`, a payout/resignation-focused question requires at least one retrieved passage matching **payout-specific** evidence (`payout|pay out|paid out|pays out|resign*|severance|settle*`); otherwise the workflow takes its existing `empty_response` refusal path. Generic money words are deliberately excluded: a payroll passage saying employees are "paid" monthly can never establish payout policy (regression `test_generic_paid_mention_does_not_establish_payout_policy` asserts both the extractive-level `""` and the graph refusal `empty_response`). Positive control proves the refusal is evidence-sensitive: with a policy passage that genuinely covers payout-on-termination, the same question answers.
 - **Evidence:** live API: "Can I get my unused annual leave paid out as cash when I resign?" → `refusal=true`, "couldn't verify an answer against the retrieved policy text"; regressions `test_cash_payout_on_resignation_refuses_without_policy_support` + `test_cash_payout_answered_when_policy_actually_supports_it`. Two supporting correctness fixes were required for legitimate answers: the coverage requirement is now computed from the current follow-up turn only (history no longer inflates it), and `_stem` collapses doubled trailing consonants so "submitted" and "submit" overlap (previously `submitt` vs `submit` refused correct follow-up answers).
 
 ### D6 — equipment route fixed at routing level
@@ -41,9 +41,15 @@ Scope of this report: defects D1–D7 (plus the test-isolation defect found duri
 ### D7 — truthful "hardest challenge + future improvements"
 - **Added to `README.md`:** a section describing, from this codebase only, the hardest engineering problem (keeping one guarded workflow correct at the routing/context/grounding seam: context-contaminated intent, scope/phrasing divergence, extractive coverage/stemming failures) and concrete future improvements (local intent model, NLI-based grounding, benchmarked local-LLM latency work, per-sentence citations, human voice acceptance, hermetic integration fixtures, MCP allowlist expansion). No experience, benchmark, or capability is invented.
 
-### Test isolation (found during repair)
-- **Root cause:** `tests/integration/test_postgres_mcp.py` destroyed the live `policy_chunks` index (`DROP TABLE`) and left only fixture rows — destructive to the notebook's active policy data.
-- **Fix:** snapshot all rows before the scenario and restore them in `finally` (row-count asserted); the test now runs its destructive case against a temporary index and leaves `policy_chunks = 7` exactly as found.
+### Test isolation (found during repair, corrected after independent inspection)
+- **Root cause:** `tests/integration/test_postgres_mcp.py` destroyed the configured database's `policy_chunks` (`DROP TABLE`) — destructive to the notebook's active policy data. An intermediate fix snapshot/restored the rows, but still dropped and recreated the active table itself.
+- **Fix (final):** the destructive add/update/remove scenario now runs entirely inside a **disposable database** created for the test on the same server (`CREATE DATABASE connor_itest_<pid>_<uuid>`), with `settings.database_url` monkeypatched to it and the pgvector extension enabled there first (mirroring the notebook's DB cell). The test never drops, recreates, or writes the configured database's table. It fingerprints the active `policy_chunks` — row count/max id, all index definitions, and the `policy_chunks_id_seq` sequence — before and after, asserts the fingerprints are identical, drops the disposable database with `DROP DATABASE ... WITH (FORCE)`, and asserts no `connor_itest_*` database remains. Independent external verification: active fingerprint (7 rows, max id 17), indexes `policy_chunks_pkey`, `uq_policy_chunk_source`, `ix_policy_chunks_embedding`, sequence `(1, False)` — byte-identical before and after the passing integration run.
+
+### Post-inspection follow-ups (same branch, after independent review)
+
+1. **Notebook checkout anchor:** `notebooks/Connor_Gradio_Demo.ipynb` cell 5 hardcoded `BRANCH = "arena/ca2cc9d2-connor"`, so a fresh notebook run would clone the baseline and silently run **without** the D1–D7 repairs. Now `BRANCH = "arena/connor-final-fixes"` and `START_COMMIT = 91c5852496346a429d9afb03b54abae8ff0a85ee` (the D1–D7 fix commit); the `merge-base --is-ancestor` verification now reports "Expected D1-D7 repair commit … is not in checkout history". Regression: `test_notebook_checkout_targets_repair_branch_with_d1_d7_commit_anchor` in `tests/test_notebook_contract.py` asserts the branch, the anchor commit, the surviving ancestor check, and that no `arena/ca2cc9d2-connor` reference remains anywhere in the notebook.
+2. **Disposable integration-test database:** see "Test isolation" below — the active table is never dropped/restored anymore; rows, indexes and sequence of the configured database are fingerprint-verified untouched.
+3. **Payout evidence tightening:** generic `paid`/`cash`/`compensation`/bare `termination` occurrences no longer satisfy the payout-evidence focus check (see D5) — a payroll-only passage mentioning that employees are paid still refuses the resignation cash-payout question.
 
 ## 2. Safeguards — explicitly not weakened
 
@@ -53,10 +59,11 @@ Prompt-injection (question, history, and retrieved-document checks), identity/sc
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit/API/notebook (ports free) | `pytest tests -m "not integration" -p no:cacheprovider` | **117 passed, 0 skipped, 3 deselected** |
-| Integration (live PG/pgvector + separate MCP) | `RUN_DB_INTEGRATION=1 pytest tests/integration -p no:cacheprovider` | **3 passed, 0 skipped** |
-| Combined | — | **120 passed, 0 skipped** |
-| New D1–D6 regression battery | `pytest tests/test_final_regressions.py` | **13 passed** (part of the 117) |
+| Unit/API/notebook (ports free) | `pytest tests -m "not integration" -p no:cacheprovider` | **119 passed, 0 skipped, 3 deselected** |
+| Integration (live PG/pgvector + separate MCP, disposable index database) | `RUN_DB_INTEGRATION=1 pytest tests/integration -p no:cacheprovider` | **3 passed, 0 skipped** |
+| Combined | — | **122 passed, 0 skipped** |
+| D1–D6 + payout-edge regression battery | `pytest tests/test_final_regressions.py` | **14 passed** (part of the 119) |
+| Notebook contract (branch/commit anchor regression included) | `pytest tests/test_notebook_contract.py` | passed (part of the 119) |
 | Live services running (informational) | full suite with `RUN_DB_INTEGRATION=1` | 119 passed, 1 skipped — the skip is `test_mcp_protocol` self-skipping because port 8001 is occupied by the live MCP by design |
 | Frontend unit | `npm test` (vitest) | **7 passed** (3 files) |
 | Frontend lint | `npm run lint` (biome) | clean, 0 findings |
