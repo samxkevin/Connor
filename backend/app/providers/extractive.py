@@ -14,8 +14,8 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_MAX_SENTENCES = 5
-_MAX_CHARS = 1000
+_MAX_SENTENCES = 8
+_MAX_CHARS = 1600
 # Minimum lexical overlap with the question for a chunk to contribute at all.
 _MIN_CHUNK_SCORE = 0.15
 
@@ -104,7 +104,8 @@ def generate_extractive_answer(question: str, evidence: list[dict[str, Any]]) ->
     # judge the CURRENT question only, otherwise borrowed history words inflate
     # the requirement and every follow-up refuses.
     question_text = str(question)
-    if " Follow-up question: " in question_text:
+    is_followup = " Follow-up question: " in question_text
+    if is_followup:
         question_text = question_text.rsplit(" Follow-up question: ", 1)[-1].strip()
     query_tokens = _tokens(question_text)
     if not query_tokens:
@@ -134,7 +135,14 @@ def generate_extractive_answer(question: str, evidence: list[dict[str, Any]]) ->
     # question) cannot support an answer, so the workflow refuses instead.
     primary_text = " ".join(primary_sentences)
     shared = _tokens(primary_text) & query_tokens
-    required = max(1, -(-4 * len(query_tokens) // 10))  # ceil(0.4 * |q|)
+    if is_followup:
+        # Follow-ups refer to the previous turn ("submit it"), so the current
+        # question alone carries few content words. Require a solid but
+        # lighter share; the answer itself must still be verbatim-grounded,
+        # scored and cited against the retrieved evidence downstream.
+        required = max(1, -(-3 * len(query_tokens) // 10))  # ceil(0.3 * |q|)
+    else:
+        required = max(1, -(-4 * len(query_tokens) // 10))  # ceil(0.4 * |q|)
     if len(shared) < required:
         return ""
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hmac
 import json
+import logging
 import time
 import threading
 from collections import defaultdict, deque
@@ -19,6 +20,12 @@ from app.guardrails.policy import redact_pii
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
 ALLOWED_AUDIO_TYPES = {"audio/wav", "audio/x-wav", "audio/mpeg", "audio/webm", "audio/ogg", "audio/mp4"}
+# Segment-average log-probability below this marks a transcript as ambiguous:
+# the turn is held for explicit confirmation and never auto-submitted to the
+# workflow or spoken. -1.1 keeps confident speech (typically > -0.6) flowing
+# while catching mumbled/hallucinated recognitions.
+CONFIRM_MIN_AVG_LOGPROB = -1.1
+logger = logging.getLogger("connor.api")
 
 app = FastAPI(title="CONNOR Helpdesk API", version="0.2.0")
 app.add_middleware(
@@ -47,6 +54,10 @@ class AskResponse(BaseModel):
     refusal: bool
     tools: list[str] = Field(default_factory=list)
     generation_error: str | None = None
+    # Which subsystem produced the reply: local_llm | extractive | mcp |
+    # conversational | retrieval | guardrail | local. Honest diagnostics only;
+    # never implies remote inference.
+    generation_path: str | None = None
 
 @lru_cache(maxsize=1)
 def _graph():
@@ -56,7 +67,7 @@ _request_times: dict[str, deque[float]] = defaultdict(deque)
 
 @app.middleware("http")
 async def protect_demo_endpoints(request: Request, call_next):
-    if request.method == "POST" and request.url.path in {"/api/ask", "/api/voice"}:
+    if request.method == "POST" and request.url.path in {"/api/ask", "/api/voice", "/api/tts"}:
         # Optional demo gate only; it is not employee authentication. Compare in constant time.
         configured = settings.demo_access_token
         supplied = request.headers.get("authorization", "")
@@ -100,7 +111,7 @@ def readiness():
             "answer_generation": "local",
             "remote_inference": False,
             "generation_diagnostics": True,
-            "answer_prompt_version": "grounded-local-v2",
+            "answer_prompt_version": "grounded-local-v3",
         }
     except Exception:
         raise HTTPException(status_code=503, detail="Required helpdesk dependencies are not ready") from None
@@ -109,6 +120,37 @@ def readiness():
 @app.get("/health")
 def health():
     return liveness()
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/tts")
+def tts(body: TTSRequest):
+    """Synthesize redacted text with the local Kokoro pipeline (zero cost, no cloud).
+
+    Used by the UI for the one-click spoken introduction and for any playback
+    retry; never accepts credentials and never reaches a remote TTS service.
+    """
+    from app.voice.local import synthesize_wav
+
+    safe_text = redact_pii(body.text.strip())
+    if not safe_text:
+        raise HTTPException(status_code=422, detail="Text is empty after redaction")
+    try:
+        audio = synthesize_wav(safe_text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="Local speech synthesis is unavailable. The introduction can still be read in the chat.",
+        ) from None
+    return {
+        "audio_base64": base64.b64encode(audio).decode("ascii"),
+        "audio_mime_type": "audio/wav",
+    }
 
 def _answer_question(body: AskRequest) -> AskResponse:
     if not settings.demo_employee_id or settings.demo_employee_id != "E102":
@@ -122,6 +164,7 @@ def _answer_question(body: AskRequest) -> AskResponse:
         refusal=bool(result.get("refusal", False)),
         tools=result.get("tools", []),
         generation_error=result.get("generation_error"),
+        generation_path=result.get("generation_path"),
     )
 
 
@@ -136,12 +179,30 @@ def ask(body: AskRequest):
 
 
 def _transcribe_and_speak(audio: bytes, media_type: str, question_filename: str, context: list[ConversationTurn] | None = None):
-    """Run local STT, the same guarded LangGraph workflow, then local TTS on redacted text."""
-    from app.voice.local import transcribe_audio, synthesize_wav
+    """Run local STT, the same guarded LangGraph workflow, then local TTS on redacted text.
 
+    A low-confidence transcript is returned as ``needs_confirmation`` with the
+    recognized text preserved verbatim: the workflow and TTS are NOT run until
+    the user explicitly confirms or retries.
+    """
+    from app.voice.local import (
+        transcribe_audio,
+        synthesize_wav,
+        reset_transcription_confidence,
+        last_transcription_confidence,
+    )
+
+    reset_transcription_confidence()
     transcript = transcribe_audio(audio)
     if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 2000:
         raise ValueError("Speech recognition returned an invalid transcript")
+    confidence = last_transcription_confidence()
+    if confidence is not None and confidence < CONFIRM_MIN_AVG_LOGPROB:
+        logger.info(
+            "transcript_needs_confirmation confidence=%.3f transcript=%r",
+            confidence, transcript[:80],
+        )
+        return transcript, {"transcript": transcript, "needs_confirmation": True}, b""
     result = _answer_question(AskRequest(question=transcript, context=context or []))
     safe_answer = redact_pii(result.answer)
     speech = synthesize_wav(safe_answer)
@@ -185,6 +246,22 @@ async def voice(file: UploadFile = File(...), context_json: str = Form("[]")):
         transcript, result, audio_bytes = await run_in_threadpool(
             _serialized_voice_pipeline, b"".join(chunks), media_type, "question" + suffix, context,
         )
+        if isinstance(result, dict) and result.get("needs_confirmation"):
+            # Ambiguous transcript: hand it back exactly as recognized, with no
+            # workflow run and no speech. The UI asks the user to confirm/retry.
+            return JSONResponse({
+                "answer": "",
+                "citations": [],
+                "route": "confirmation",
+                "refusal": False,
+                "tools": [],
+                "generation_error": None,
+                "generation_path": None,
+                "transcript": redact_pii(transcript),
+                "needs_confirmation": True,
+                "audio_base64": "",
+                "audio_mime_type": "audio/wav",
+            })
         return JSONResponse({
             **result.model_dump(),
             "answer": redact_pii(result.answer),

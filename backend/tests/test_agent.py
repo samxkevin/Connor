@@ -84,7 +84,11 @@ def test_indirect_prompt_injection_in_retrieved_document_is_excluded():
     r=run("What is the leave policy?",retriever=lambda q:evidence)
     assert r["refusal"] and r["route"]=="safety" and not r["citations"]
 def test_employee_balance_routes_to_configured_mcp_tool():
-    r=run("How many leave days does E102 have left?"); assert r["answer"]=="Your remaining leave balance is 12.5 days." and r["tools"]==["get_my_leave_balance"]
+    r=run("How many leave days does E102 have left?")
+    # The authorized MCP value must be present AND explained as personal data
+    # (what it represents) rather than a policy rule.
+    assert r["answer"].startswith("Your remaining leave balance is 12.5 days") and r["tools"]==["get_my_leave_balance"]
+    assert "personal balance, not a policy rule" in r["answer"] and "leave policy documents" in r["answer"]
 def test_asset_lookup_routes_to_mcp_tool():
     r=run("What are my IT assets?"); assert "Demo laptop" in r["answer"] and r["route"]=="mcp"
 def test_model_cannot_select_another_employee():

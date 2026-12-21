@@ -113,7 +113,7 @@ def test_notebook_gradio_is_primary_and_uses_configured_local_api():
     assert "localStorage" in ui and "connor-voice/turn" in ui
     assert "connor-voice/session" in ui and "received_audio_bytes" in ui
     assert "fetch('/connor-voice/turn'" in ui
-    assert '"server_name": "127.0.0.1"' in ui
+    assert '"server_name": "0.0.0.0"' in ui
     assert "pyright: ignore[reportMissingImports]" in source
     assert "/api/ask" in ui and "/api/voice" in ui
     assert "127.0.0.1:8000" not in source

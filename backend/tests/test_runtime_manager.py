@@ -87,7 +87,7 @@ def test_api_readiness_requires_local_generation_contract(tmp_path, monkeypatch)
 
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "answer_generation": "remote"}))
     assert not LocalRuntime._api_ready("http://127.0.0.1/health/ready")
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "answer_generation": "local", "remote_inference": False, "generation_diagnostics": True, "answer_prompt_version": "grounded-local-v2"}))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "answer_generation": "local", "remote_inference": False, "generation_diagnostics": True, "answer_prompt_version": "grounded-local-v3"}))
     assert LocalRuntime._api_ready("http://127.0.0.1/health/ready")
     # A missing or legacy payload must never satisfy readiness.
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Response({"status": "ready", "cohere_configured": True}))

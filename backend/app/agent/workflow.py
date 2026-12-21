@@ -1,5 +1,6 @@
 """Auditable LangGraph orchestration for guarded policy, employee and ticket requests."""
 from __future__ import annotations
+import contextvars
 import re
 import math
 from typing import TypedDict, Any, Callable
@@ -21,6 +22,104 @@ class State(TypedDict, total=False):
     tools: list[str]
     evidence: list[dict[str, Any]]
     generation_error: str | None
+    generation_path: str
+
+
+# Which subsystem actually produced the reply, exposed in diagnostics so the
+# UI can honestly distinguish local LLM, extractive, MCP, conversational and
+# guardrail outcomes instead of implying a single generation mode.
+_generation_path: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "connor_generation_path", default=""
+)
+
+
+# --- Conversational routing -------------------------------------------------
+# Pure social turns (greetings, acknowledgements, goodbyes, questions about
+# CONNOR itself) are answered directly: no RAG retrieval, no MCP tool call and
+# no guardrail refusal. Policy and personal-data questions never match these
+# patterns and keep their guarded paths.
+
+CONNOR_INTRO = (
+    "You are speaking with CONNOR, a local HR and IT policy assistant. "
+    "I can help with official policy questions such as annual leave, IT equipment, "
+    "password and access rules, and safe use of company accounts. For personal "
+    "information such as your leave balance or assigned equipment, I answer through "
+    "the authorized employee service using the account context configured for this "
+    "session. I always cite the policy sources I used, and I will say when the "
+    "available evidence does not support an answer. Voice and microphone features "
+    "depend on this browser's permissions and audio support."
+)
+
+_CONVERSATIONAL_ABOUT = (
+    "I’m CONNOR, a local HR and IT policy assistant running on this machine. "
+    "I search the official policy documents for your question and quote the sources I used; "
+    "for personal details like your leave balance or assigned equipment I ask the authorized "
+    "employee service with your configured account. When the evidence doesn’t support an answer "
+    "I say so instead of guessing. In voice mode I listen, process and speak one turn at a time, "
+    "with a visible state so you always know whether you or I have the floor."
+)
+
+_CONVERSATIONAL_HELP = (
+    "Ask me plain policy questions like “How do I request annual leave?” or “What is the password "
+    "policy?” — I answer from the policy documents and list the sources. Ask personal questions "
+    "like “What is my leave balance?” or “What are my IT assets?” — those go through the authorized "
+    "employee service for your configured account. Ask me to create a helpdesk ticket for an issue "
+    "and I will open one. If I decline, the answer names why: the evidence didn’t support it, a "
+    "safeguard blocked it, or it would touch another employee’s data. In voice mode the status "
+    "shows Idle, Listening, Processing, Speaking, or an Error with a message you can act on. "
+    "Try saying Hello, then a policy question, then your leave balance."
+)
+
+_GREETING_RE = re.compile(
+    r"^(?:hi+|hello+|hey+|howdy|yo|hiya|greetings|good\s+(?:morning|afternoon|evening)|"
+    r"hello\s+there|hey\s+there)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_ACK_RE = re.compile(
+    r"^(?:thanks+|thank\s+you|thx|ty|ok(?:ay)?|cool|great|got\s+it|appreciate\s+(?:it|that)|"
+    r"makes\s+sense|perfect|nice|good)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_BYE_RE = re.compile(
+    r"^(?:bye+|goodbye|good\s+night|see\s+(?:ya|you)|talk\s+(?:to\s+you\s+)?later|ciao|"
+    r"take\s+care)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_ABOUT_RE = re.compile(
+    r"^(?:who\s+are\s+you|what(?:'s|\s+is)\s+your\s+name|what\s+can\s+you\s+do|what\s+do\s+you\s+do|"
+    r"how\s+(?:do|does)\s+(?:you|this|connor)\s+work|what\s+is\s+connor|who\s+is\s+connor|"
+    r"tell\s+me\s+about\s+(?:you|yourself|connor)|what\s+are\s+you|"
+    r"are\s+you\s+(?:an?\s+)?(?:ai|bot|robot|human|assistant|real))[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_HELP_RE = re.compile(
+    r"^(?:help|how\s+do\s+i\s+use\s+(?:you|this)|what\s+should\s+i\s+ask|"
+    r"what\s+(?:topics?|questions?|kinds?|things|subjects?)\s+(?:can|do|could)\s+you\s+help(?:\s+with)?|"
+    r"what\s+kind\s+of\s+questions\s+(?:can|do)\s+you\s+(?:answer|handle|take))[\s!.?,]*$",
+    re.IGNORECASE,
+)
+
+
+def match_conversational(question: str) -> str | None:
+    """Return the conversational kind for a pure social turn, else None.
+
+    Patterns are full-string matches on the normalized question so a greeting
+    glued to a real request (“Hello, what is the leave policy?”) still follows
+    the guarded policy path.
+    """
+    if not isinstance(question, str):
+        return None
+    q = re.sub(r"\s+", " ", question.strip())
+    for kind, pattern in (
+        ("greeting", _GREETING_RE),
+        ("ack", _ACK_RE),
+        ("goodbye", _BYE_RE),
+        ("help", _HELP_RE),
+        ("about", _ABOUT_RE),
+    ):
+        if pattern.fullmatch(q):
+            return kind
+    return None
 
 
 def _llm_answer(question: str, evidence: list[dict]) -> str:
@@ -34,7 +133,9 @@ def _llm_answer(question: str, evidence: list[dict]) -> str:
     """
     try:
         from app.providers.local_llm import generate_policy_answer
-        return generate_policy_answer(question, evidence)
+        answer = generate_policy_answer(question, evidence)
+        _generation_path.set("local_llm")
+        return answer
     except Exception as exc:  # local generator unavailable or failed
         import logging
         logging.getLogger(__name__).warning(
@@ -42,7 +143,9 @@ def _llm_answer(question: str, evidence: list[dict]) -> str:
             type(exc).__name__,
         )
         from app.providers.extractive import generate_extractive_answer
-        return generate_extractive_answer(question, evidence)
+        answer = generate_extractive_answer(question, evidence)
+        _generation_path.set("extractive")
+        return answer
 
 
 _STOPWORDS = {"about", "after", "also", "been", "being", "between", "from", "have", "into", "more", "only", "other", "should", "their", "there", "these", "they", "this", "those", "under", "using", "were", "when", "where", "which", "while", "with", "would", "your", "must", "than", "then", "that", "them", "will", "what", "does", "days", "day", "policy", "employee", "employees"}
@@ -175,6 +278,10 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return (history + " Follow-up question: " + question).strip() if history else question
 
     def scope(state: State):
+        # Pure conversational turns are not topic-gated: they pass through to
+        # the conversational node (never to RAG retrieval or MCP tools).
+        if match_conversational(state["question"]):
+            return {}
         if not in_scope(state["question"]) and not in_scope(contextual_query(state)):
             return {"answer": "I can help with workplace HR and IT topics. Please ask an HR or IT-related question.", "refusal": True, "route": "scope"}
         ids = requested_employee_ids(state["question"])
@@ -210,6 +317,10 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         ))
         if personal_asset:
             return {"intent": "assets"}
+        # Social turns reach classify only after passing scope; answer them
+        # directly instead of running retrieval or the guarded pipeline.
+        if match_conversational(state["question"]):
+            return {"intent": "conversational"}
         return {"intent": "policy"}
 
     def tool_result(state: State, name: str, args: dict):
@@ -224,6 +335,7 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return result
 
     def leave(state: State):
+        _generation_path.set("mcp")
         result = tool_result(state, "get_my_leave_balance", {})
         if "answer" in result: return result
         if not result.get("found") or result.get("leave_days") is None:
@@ -232,9 +344,20 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         except (TypeError, ValueError): return {"answer": "The leave service returned invalid data; please contact HR.", "refusal": True, "route": "mcp", "tools": ["get_my_leave_balance"]}
         if not math.isfinite(days) or days < 0 or days > 366: return {"answer": "The leave service returned invalid data; please contact HR.", "refusal": True, "route": "mcp", "tools": ["get_my_leave_balance"]}
         text = str(int(days)) if days.is_integer() else str(days)
-        return {"answer": f"Your remaining leave balance is {text} days.", "refusal": False, "route": "mcp", "tools": ["get_my_leave_balance"]}
+        # State the authorized value AND what it represents: the raw number
+        # comes from the personal employee record (MCP), while the rules that
+        # govern it come from the policy documents (RAG) — never conflated.
+        answer = (
+            f"Your remaining leave balance is {text} days — the number of days you can currently "
+            f"book in the authorized employee system for your configured account. This is your "
+            f"personal balance, not a policy rule: the rules for requesting leave (notice period, "
+            f"manager approval, carry-over) come from the leave policy documents, and I can answer "
+            f"those with sources."
+        )
+        return {"answer": answer, "refusal": False, "route": "mcp", "tools": ["get_my_leave_balance"]}
 
     def assets(state: State):
+        _generation_path.set("mcp")
         result = tool_result(state, "get_my_it_assets", {})
         if "answer" in result: return result
         values = result.get("assets")
@@ -243,6 +366,7 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return {"answer": "Assigned assets: " + (", ".join(values[:20]) if values else "none found."), "refusal": False, "route": "mcp", "tools": ["get_my_it_assets"]}
 
     def ticket(state: State):
+        _generation_path.set("mcp")
         question = state["question"].strip()
         request_match = re.search(r"(?:create|open|raise)\s+(?:a\s+)?(?:helpdesk\s+)?ticket\s*(?:for|about|regarding|because)?\s*(.*)", question, re.I)
         summary_text = (request_match.group(1) if request_match else "").strip(" .,:;-\t")
@@ -258,6 +382,9 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return {"answer": f"Ticket created: {ticket_id}.", "refusal": False, "route": "ticket", "tools": ["create_helpdesk_ticket"]}
 
     def retrieve_policy(state: State):
+        # Retrieval-path label; compose_policy/_llm_answer overwrites it with
+        # the actual generator (local_llm/extractive) when generation runs.
+        _generation_path.set("retrieval")
         query = contextual_query(state)
         try: evidence = retriever(query)
         except Exception:
@@ -279,32 +406,71 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             # surface arbitrary exception text, provider bodies, or credentials.
             match = re.search(r"\(category=([a-z0-9_]+)\)", str(exc))
             diagnostic = match.group(1) if match else "generation_failed"
-            return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": diagnostic}
+            return {"answer": "Policy answer generation is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": diagnostic, "generation_path": _generation_path.get() or "local"}
+        # _llm_answer records which local generator ran (local_llm/extractive)
+        # in this node's context; carry it into state for diagnostics.
+        generator = _generation_path.get() or "local"
         if not response:
-            return {"answer": "I couldn’t verify an answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response"}
+            return {"answer": "I couldn’t verify an answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response", "generation_path": generator}
         if not answer_is_grounded(response, state["evidence"]):
-            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer"}
+            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer", "generation_path": generator}
         citations = _answer_citations(response, state["evidence"])
         if not citations:
-            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "citation_link_missing"}
-        return {"answer": response, "citations": citations, "refusal": False, "route": "rag"}
+            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "citation_link_missing", "generation_path": generator}
+        return {"answer": response, "citations": citations, "refusal": False, "route": "rag", "generation_path": generator}
+
+    def conversational(state: State):
+        """Direct, honest replies for pure social turns — no tools, no retrieval."""
+        kind = match_conversational(state["question"]) or "about"
+        if kind == "greeting":
+            answer = CONNOR_INTRO
+        elif kind == "ack":
+            answer = "You’re welcome. Ask me any HR or IT policy question whenever you’re ready."
+        elif kind == "goodbye":
+            answer = "Goodbye! Your conversation stays available in this session if you return to it."
+        elif kind == "help":
+            answer = _CONVERSATIONAL_HELP
+        else:
+            answer = _CONVERSATIONAL_ABOUT
+        _generation_path.set("conversational")
+        return {"answer": answer, "refusal": False, "route": "conversational", "citations": [], "tools": []}
 
     def final_output(state: State):
-        return {"answer": redact_pii(state.get("answer", ""))}
+        # LangGraph runs each node in an isolated context, so generation_path
+        # travels through state: compose/conversational set it explicitly and
+        # the remaining routes are derived from the audited route field.
+        path = state.get("generation_path")
+        if not path:
+            route = str(state.get("route", ""))
+            refusal = bool(state.get("refusal"))
+            if route in ("mcp", "ticket"):
+                path = "mcp"
+            elif route == "conversational":
+                path = "conversational"
+            elif route == "rag" and refusal:
+                path = "retrieval"
+            elif route == "rag":
+                path = "local"
+            elif refusal:
+                path = "guardrail"
+            else:
+                path = "unknown"
+        return {"answer": redact_pii(state.get("answer", "")), "generation_path": path}
 
     graph = StateGraph(State)
     nodes = {
         "validate": validate, "injection": injection, "scope": scope, "classify": classify,
         "retrieve_policy": retrieve_policy, "compose_policy": compose_policy,
-        "leave": leave, "assets": assets, "ticket": ticket, "output": final_output,
+        "leave": leave, "assets": assets, "ticket": ticket,
+        "conversational": conversational, "output": final_output,
     }
     for name, node in nodes.items(): graph.add_node(name, node)
     graph.add_edge(START, "validate")
     graph.add_conditional_edges("validate", lambda s: "output" if s.get("refusal") else "injection", {"output":"output", "injection":"injection"})
     graph.add_conditional_edges("injection", lambda s: "output" if s.get("refusal") else "scope", {"output":"output", "scope":"scope"})
     graph.add_conditional_edges("scope", lambda s: "output" if s.get("refusal") else "classify", {"output":"output", "classify":"classify"})
-    graph.add_conditional_edges("classify", lambda s: s["intent"], {"policy":"retrieve_policy", "leave":"leave", "assets":"assets", "ticket":"ticket"})
+    graph.add_conditional_edges("classify", lambda s: s["intent"], {"policy":"retrieve_policy", "leave":"leave", "assets":"assets", "ticket":"ticket", "conversational":"conversational"})
     graph.add_conditional_edges("retrieve_policy", lambda s: "output" if s.get("refusal") else "compose_policy", {"output":"output", "compose_policy":"compose_policy"})
-    for name in ("compose_policy", "leave", "assets", "ticket"): graph.add_edge(name, "output")
+    for name in ("compose_policy", "leave", "assets", "ticket", "conversational"): graph.add_edge(name, "output")
     graph.add_edge("output", END)
     return graph.compile()

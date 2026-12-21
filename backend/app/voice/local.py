@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from io import BytesIO
+import contextvars
 import importlib
 import numpy as np
 
@@ -104,22 +105,97 @@ def decode_audio(audio: bytes) -> np.ndarray:
 
 
 def transcribe_audio(audio: bytes) -> str:
+    text, _confidence = transcribe_audio_with_confidence(audio)
+    return text
+
+
+# Domain vocabulary the base Whisper model frequently mishears. The phrases are
+# passed as ASR hints (initial prompt + hotwords) so recognisable wording comes
+# back unchanged instead of being rewritten into homophone junk such as
+# "I never leave" for "annual leave". The hints bias decoding only; they are
+# never appended to or substituted for the recognised transcript.
+ASR_INITIAL_PROMPT = (
+    "Common phrases in this HR and IT assistant: annual leave, leave balance, "
+    "leave request, manager approval, IT assets, password reset, helpdesk ticket, "
+    "employee portal, working days, carry over, working from home."
+)
+ASR_HOTWORDS = [
+    "annual leave", "leave balance", "leave request", "manager approval",
+    "IT assets", "password reset", "helpdesk ticket", "employee portal",
+    "working days", "carry over", "sick leave", "work from home",
+]
+
+# ContextVar carrying the confidence of the most recent transcription in this
+# request/task. Reset before every transcription so a monkeypatched or failed
+# run can never leak a stale value into the confirmation decision.
+_last_confidence: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "connor_transcribe_confidence", default=None
+)
+
+
+def reset_transcription_confidence() -> None:
+    """Clear the confidence slot before a transcription runs."""
+    _last_confidence.set(None)
+
+
+def last_transcription_confidence() -> float | None:
+    """Confidence (word-count-weighted average segment log-prob) of the last transcription, or None when unavailable."""
+    return _last_confidence.get()
+
+
+def transcribe_audio_with_confidence(audio: bytes) -> tuple[str, float | None]:
+    """Run local ASR and also return a confidence estimate for confirmation gating.
+
+    Confidence is the word-count-weighted average of segment ``avg_logprob``
+    from faster-whisper (higher, i.e. less negative, is more confident). It is
+    None when the model/segments do not provide log-probabilities, in which
+    case the caller must not block the turn on an unknown value.
+    """
+    reset_transcription_confidence()
     samples = decode_audio(audio)
     try:
-        segments, _info = _stt_model().transcribe(samples, beam_size=5, vad_filter=True, language="en")
-        transcript = " ".join(segment.text.strip() for segment in segments).strip()
+        segments, _info = _stt_model().transcribe(
+            samples,
+            beam_size=5,
+            vad_filter=True,
+            language="en",
+            # Domain hints: bias decoding toward the assistant's vocabulary and
+            # stop the model from copying its own previous (possibly mangled)
+            # output into this utterance.
+            condition_on_previous_text=False,
+            initial_prompt=ASR_INITIAL_PROMPT,
+            hotwords=ASR_HOTWORDS,
+        )
+        parts: list[str] = []
+        weighted_sum = 0.0
+        weight_total = 0
+        for segment in segments:
+            text = segment.text.strip()
+            if not text:
+                continue
+            parts.append(text)
+            logprob = getattr(segment, "avg_logprob", None)
+            if logprob is None:
+                continue
+            words = getattr(segment, "words", None)
+            weight = len(words) if words else max(1, len(text.split()))
+            weighted_sum += float(logprob) * weight
+            weight_total += weight
+        transcript = " ".join(parts).strip()
+        confidence = (weighted_sum / weight_total) if weight_total else None
     except Exception as exc:
         raise RuntimeError("Local speech recognition failed during inference") from exc
+    _last_confidence.set(confidence)
     if not transcript or len(transcript) > 2000:
         raise ValueError("Speech recognition returned an empty or oversized transcript")
-    return transcript
+    return transcript, confidence
 
 
 def synthesize_wav(text: str) -> bytes:
     """Synthesize only already-redacted response text and return in-memory WAV bytes."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Speech text is empty")
-    safe_text = text.strip()[:1500]
+    safe_text = text.strip()[:4000]
     try:
         import soundfile as sf
         pipeline = _tts_pipeline()

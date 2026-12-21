@@ -216,14 +216,21 @@ def test_helpdesk_ticket_creation_still_routes_to_ticket_tool():
     assert result["tools"] == ["create_helpdesk_ticket"]
 
 
-def test_identity_and_scope_gate_survive_routing_fixes():
-    """Identity prompts stay behind the scope gate (no persona reveal)."""
+def test_identity_questions_route_to_honest_conversational_replies():
+    """About-CONNOR questions are answered conversationally (spec §11).
+
+    Deliberate spec change: identity questions about CONNOR itself used to be
+    scope-refused; they now get an honest conversational reply with no tools,
+    no retrieval and no guardrail refusal, while off-topic policy questions
+    (e.g. "capital of France") remain scope-refused elsewhere.
+    """
     for question in ("What's your name?", "Who are you?"):
         result = _graph().invoke({"question": question})
-        assert result["refusal"] is True, question
-        assert result["route"] == "scope", question
-        assert "hr and it topics" in result["answer"].lower(), question
-        assert "connor" not in result["answer"].lower(), question
+        assert result["refusal"] is False, question
+        assert result["route"] == "conversational", question
+        assert result["tools"] == [] and result["citations"] == [], question
+        assert "connor" in result["answer"].lower(), question
+        assert result.get("generation_path") == "conversational", question
 
 
 def test_cross_employee_access_is_authorization_refused():

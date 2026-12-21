@@ -118,9 +118,11 @@ def index_policies(directory: str | Path | None = None) -> int:
         conn.commit()
     return indexed
 
-def retrieve(query: str, limit: int = 4, threshold: float = 0.42) -> list[dict]:
+def retrieve(query: str, limit: int = 4, threshold: float | None = None) -> list[dict]:
     if not query.strip(): return []
     if not 1 <= limit <= 20: raise ValueError("limit must be between 1 and 20")
+    if threshold is None:
+        threshold = settings.retrieval_min_score
     if not -1 <= threshold <= 1: raise ValueError("threshold must be a cosine similarity")
     vector = embed(query)
     with psycopg.connect(settings.database_url, connect_timeout=5, application_name="connor-policy-search") as conn:

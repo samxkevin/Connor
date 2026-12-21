@@ -47,9 +47,11 @@ class VoiceSessionStore:
 
     def __init__(self, *, decoder: Callable[[bytes], Any] | None = None,
                  turn_handler: Callable[[bytes, str, str, list[dict[str, str]]], dict] | None = None,
+                 confirm_handler: Callable[[str, list[dict[str, str]]], dict] | None = None,
                  clock: Callable[[], float] = time.monotonic):
         self.decoder = decoder
         self.turn_handler = turn_handler
+        self.confirm_handler = confirm_handler
         self.clock = clock
         self._sessions: dict[str, VoiceSession] = {}
         self._lock = threading.RLock()
@@ -107,16 +109,52 @@ class VoiceSessionStore:
                 raise RuntimeError("Voice service returned an invalid response.")
             session.completed_turns.add(turn_id)
             session.completed_turns = set(list(session.completed_turns)[-128:])
-            transcript = result.get("transcript")
-            answer = result.get("answer")
-            if isinstance(transcript, str) and transcript.strip():
-                session.transcript.append({"role": "user", "content": transcript[:2000]})
-            if isinstance(answer, str) and answer.strip():
-                session.transcript.append({"role": "assistant", "content": answer[:2000]})
-            session.transcript = session.transcript[-24:]
+            if not result.get("needs_confirmation"):
+                # A held (low-confidence) transcript is not committed to the
+                # conversation until the user confirms it; nothing is appended.
+                transcript = result.get("transcript")
+                answer = result.get("answer")
+                if isinstance(transcript, str) and transcript.strip():
+                    session.transcript.append({"role": "user", "content": transcript[:2000]})
+                if isinstance(answer, str) and answer.strip():
+                    session.transcript.append({"role": "assistant", "content": answer[:2000]})
+                session.transcript = session.transcript[-24:]
             result["received_audio_bytes"] = len(raw)
             result["turn_id"] = turn_id
             result["session_id"] = session_id
+            return result
+
+    def confirm(self, session_id: str, transcript: str) -> dict:
+        """Run a user-confirmed transcript through the text turn handler.
+
+        Used when ASR reported low confidence: the exact recognized text is
+        re-submitted only after an explicit Confirm action (never silently).
+        """
+        if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 2000:
+            raise ValueError("Confirmed transcript is invalid.")
+        text = transcript.strip()
+        with self._lock:
+            self._expire()
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise ValueError("Voice session expired. Start a new session.")
+        with session.lock:
+            session.last_seen = self.clock()
+            if self.confirm_handler is None:
+                raise RuntimeError("Voice confirmation is not configured.")
+            context = [dict(turn) for turn in session.transcript[-6:]]
+            with self._inference_lock:
+                result = self.confirm_handler(text, context)
+            if not isinstance(result, dict):
+                raise TypeError("Voice service returned an invalid response.")
+            answer = result.get("answer")
+            session.transcript.append({"role": "user", "content": text[:2000]})
+            if isinstance(answer, str) and answer.strip():
+                session.transcript.append({"role": "assistant", "content": answer[:2000]})
+            session.transcript = session.transcript[-24:]
+            result.setdefault("transcript", text)
+            result["session_id"] = session_id
+            result.setdefault("turn_id", "confirm")
             return result
 
     def close(self) -> None:

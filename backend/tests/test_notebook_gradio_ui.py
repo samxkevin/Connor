@@ -202,7 +202,9 @@ def test_text_callback_posts_real_ask_contract_and_preserves_citations():
     expected = "Requests for annual leave should be submitted in the employee portal at least five working days in advance and are subject to manager approval."
     assert history == [{"role": "user", "content": "How do I request annual leave?"}, {"role": "assistant", "content": expected}]
     assert prompt == "" and "Leave And Attendance" in cards and "Annual leave" in cards and "leave-and-attendance.md" in cards
-    assert "Route: rag" in cards and "No MCP tools were required" in cards
+    # Plain-language label with the raw technical value kept visible.
+    assert "Policy search (rag)" in cards and "No MCP tools were required" in cards
+    assert "Technical route value: rag" in cards
     assert details["citations"][0]["source_path"] == "leave-and-attendance.md"
     assert details["route"] == "rag" and details["refusal"] is False
     ui.close()
@@ -213,7 +215,7 @@ def test_mcp_tool_activity_is_rendered_from_real_response_metadata():
     ui = ConnorGradioUI(session=session, gradio_module=FakeGradio)
     history, _prompt, cards, details = ui.chat_turn("What is my remaining leave balance?", [])
     assert history[-1]["content"] == "Your remaining leave balance is 12.5 days."
-    assert "Route: mcp" in cards and "get_my_leave_balance" in cards
+    assert "Authorized employee service (mcp)" in cards and "get_my_leave_balance" in cards
     assert details["tools"] == ["get_my_leave_balance"]
     ui.close()
 
@@ -320,7 +322,7 @@ def test_api_json_and_audio_payload_validation():
     ui.close()
 
 
-def test_launch_is_loopback_and_registers_live_routes_after_gradio_recreates_app(monkeypatch):
+def test_launch_binds_all_interfaces_and_registers_live_routes_after_gradio_recreates_app(monkeypatch):
     monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
     order = []
     original_launch = FakeBlocks.launch
@@ -338,7 +340,7 @@ def test_launch_is_loopback_and_registers_live_routes_after_gradio_recreates_app
     first_blocks = FakeBlocks.instances[-1]
     assert isinstance(first, FakeBlocks)
     assert first_blocks.launch_args == {
-        "inline": True, "share": True, "server_name": "127.0.0.1", "server_port": None,
+        "inline": True, "share": True, "server_name": "0.0.0.0", "server_port": None,
         "prevent_thread_lock": True, "show_error": True, "debug": True, "quiet": False, "show_api": False,
     }
     second = ui_module.launch_notebook_ui(gradio_module=FakeGradio)

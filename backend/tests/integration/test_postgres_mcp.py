@@ -63,15 +63,18 @@ def test_mcp_client_discovers_scoped_tools_and_calls_live_postgres(mcp_server):
 def test_agent_routes_employee_query_through_real_mcp_server(mcp_server, monkeypatch):
     from app.agent.workflow import build_graph
     result=build_graph(mcp_call=call_tool).invoke({'question':'How many leave days does E102 have left?'})
-    assert result['route']=='mcp' and result['answer']=='Your remaining leave balance is 12.5 days.'
+    assert result['route']=='mcp' and result['answer'].startswith('Your remaining leave balance is 12.5 days')
+    assert 'personal balance, not a policy rule' in result['answer']
+    assert result.get('generation_path')=='mcp'
     # Exercise the actual FastAPI boundary through the real MCP client and Postgres service.
     from fastapi.testclient import TestClient
     from app.api import main as api
     monkeypatch.setattr(api, '_graph', lambda: build_graph(mcp_call=call_tool))
     response=TestClient(api.app).post('/api/ask', json={'question':'How many leave days does E102 have left?'})
     assert response.status_code==200
-    assert response.json()['answer']=='Your remaining leave balance is 12.5 days.'
+    assert response.json()['answer'].startswith('Your remaining leave balance is 12.5 days')
     assert response.json()['tools']==['get_my_leave_balance']
+    assert response.json()['generation_path']=='mcp'
 
 @pytest.mark.integration
 def test_pgvector_ingestion_similarity_persistence_and_source_updates(tmp_path, monkeypatch):
