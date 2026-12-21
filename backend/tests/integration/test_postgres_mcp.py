@@ -75,6 +75,15 @@ def test_agent_routes_employee_query_through_real_mcp_server(mcp_server, monkeyp
 
 @pytest.mark.integration
 def test_pgvector_ingestion_similarity_persistence_and_source_updates(tmp_path, monkeypatch):
+    """Exercises real index add/update/remove semantics on a snapshotted index.
+
+    Isolation contract: the live policy index (the notebook's active
+    `policy_chunks` data) is snapshotted before this destructive scenario and
+    restored in `finally`, so running the integration suite never drops or
+    replaces a user's active policy data.
+    """
+    from pgvector.psycopg import register_vector
+
     import app.rag.service as rag
     def deterministic_vector(text: str) -> list[float]:
         vector=[0.0]*rag.EMBEDDING_DIMENSIONS
@@ -84,18 +93,36 @@ def test_pgvector_ingestion_similarity_persistence_and_source_updates(tmp_path, 
         norm=math.sqrt(sum(v*v for v in vector)) or 1.0
         return [v/norm for v in vector]
     monkeypatch.setattr(rag,'embed',deterministic_vector)
+    _COLS='id,title,section,content,embedding,source_path,content_hash,chunk_index,embedding_model'
     with psycopg.connect(settings.database_url) as conn:
-        conn.execute('DROP TABLE IF EXISTS policy_chunks CASCADE'); conn.commit()
-    folder=tmp_path/'policies'; folder.mkdir()
-    (folder/'leave.md').write_text('# Leave policy\n## Annual leave\nEmployees may request annual leave in the portal.\n')
-    (folder/'it.md').write_text('# IT guide\n## Password access\nUse the company password manager and enable multifactor authentication.\n')
-    first=rag.index_policies(str(folder)); assert first==2
-    assert rag.index_policies(str(folder))==2
-    retrieved=rag.retrieve('annual leave request',threshold=.05)
-    assert retrieved and retrieved[0]['source_path']=='leave.md' and retrieved[0]['section']=='Annual leave'
-    (folder/'leave.md').write_text('# Leave policy\n## Annual leave\nRequests are filed through the updated leave portal.\n')
-    (folder/'it.md').unlink()
-    assert rag.index_policies(str(folder))==1
-    with psycopg.connect(settings.database_url) as conn:
-        assert conn.execute('SELECT count(*) FROM policy_chunks').fetchone()[0]==1
-        assert conn.execute("SELECT content_hash FROM policy_chunks WHERE source_path='leave.md'").fetchone()[0]
+        register_vector(conn)
+        existed=conn.execute("SELECT to_regclass('policy_chunks') IS NOT NULL").fetchone()[0]
+        snapshot=conn.execute(f'SELECT {_COLS} FROM policy_chunks').fetchall() if existed else []
+    try:
+        with psycopg.connect(settings.database_url) as conn:
+            conn.execute('DROP TABLE IF EXISTS policy_chunks CASCADE'); conn.commit()
+        folder=tmp_path/'policies'; folder.mkdir()
+        (folder/'leave.md').write_text('# Leave policy\n## Annual leave\nEmployees may request annual leave in the portal.\n')
+        (folder/'it.md').write_text('# IT guide\n## Password access\nUse the company password manager and enable multifactor authentication.\n')
+        first=rag.index_policies(str(folder)); assert first==2
+        assert rag.index_policies(str(folder))==2
+        retrieved=rag.retrieve('annual leave request',threshold=.05)
+        assert retrieved and retrieved[0]['source_path']=='leave.md' and retrieved[0]['section']=='Annual leave'
+        (folder/'leave.md').write_text('# Leave policy\n## Annual leave\nRequests are filed through the updated leave portal.\n')
+        (folder/'it.md').unlink()
+        assert rag.index_policies(str(folder))==1
+        with psycopg.connect(settings.database_url) as conn:
+            assert conn.execute('SELECT count(*) FROM policy_chunks').fetchone()[0]==1
+            assert conn.execute("SELECT content_hash FROM policy_chunks WHERE source_path='leave.md'").fetchone()[0]
+    finally:
+        with psycopg.connect(settings.database_url) as conn:
+            register_vector(conn)
+            conn.execute('DROP TABLE IF EXISTS policy_chunks CASCADE')
+            if existed:
+                rag._ensure_policy_schema(conn)
+                for row in snapshot:
+                    conn.execute(f'INSERT INTO policy_chunks ({_COLS}) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)', tuple(row))
+            conn.commit()
+        with psycopg.connect(settings.database_url) as conn:
+            restored=conn.execute('SELECT count(*) FROM policy_chunks').fetchone()[0] if existed else 0
+            assert restored==len(snapshot), 'live policy index must be restored byte-for-byte' 

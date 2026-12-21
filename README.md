@@ -100,6 +100,26 @@ Voice acceptance must record each stage separately: (1) a genuine human-recorded
 
 **Verification boundary:** no fresh interactive Jupyter/GPU/database/voice session is implied by automated test results. Do not infer real model download/generation, local STT/TTS, inline Gradio rendering, or audible playback from unit tests or CI.
 
+## Hardest engineering challenge
+
+The hardest problem in CONNOR has been keeping **one** guarded workflow correct at the seam where *routing*, *context*, and *grounding* meet — without weakening any safeguard to make a test pass. Three concrete failures shaped the current design:
+
+- **Context contaminated intent.** Intent used to be classified from the contextual query (bounded history + current question), so a prior leave-balance lookup made a follow-up such as "How far in advance must I submit it?" re-route to the balance tool instead of the annual-leave policy. Intent is now decided from the current question alone, while retrieval still receives the bounded, PII-redacted context so pronouns resolve correctly.
+- **Scope and equipment phrasings diverged.** Word-list scope matching missed plural/singular asset phrasings ("What assets do I have?"), and asset-like words pulled how-to requests ("How do I request a replacement laptop?") toward the MCP asset tool. The fix is deterministic phrase routing — request/how-to phrasing wins over asset nouns — not a looser scope check and not a retrieval-threshold change.
+- **The grounded fallback refused legitimate answers and could not catch unsupported ones by overlap alone.** The extractive path's coverage heuristic inflated its requirement with borrowed history words, and stemming asymmetry ("submitted" vs "submit") broke lexical overlap; meanwhile a cash-payout-on-resignation question could still overlap annual-leave text. Follow-up questions are now scoped to the current turn, the stemmer collapses doubled trailing consonants, and payout-focused questions require payout-focused evidence or refuse visibly.
+
+Each fix was made in routing or question-scoping; prompt-injection, identity, authorization, PII, grounding, citation and refusal checks were left intact, and evidence thresholds were not lowered. A separate cross-cutting trap: destructive integration tests must snapshot and restore the live `policy_chunks` index rather than dropping a user's active policy data.
+
+## Future improvements
+
+- Replace word-list intent/scope classification with a small locally trained intent model, keeping the deterministic guardrails as the outer gate (still fully offline).
+- Upgrade grounding from lexical coverage to a local entailment/NLI check so paraphrases neither refuse nor over-accept.
+- Measure and publish real local-LLM load/generation benchmarks on target hardware, with load-shedding and answer caching for interactive latency.
+- Per-sentence citation mapping in the UI (each answer sentence linked to its source span).
+- Human-in-the-loop voice acceptance: scripted mic sessions with recorded ASR transcripts and judged playback, run on a machine with microphone access.
+- Hermetic integration fixtures (dedicated throwaway database) instead of snapshot/restore around the shared index.
+- Expand the MCP allowlist (e.g., asset detail lookup) behind the same authenticated-employee boundary.
+
 ## Repository layout
 
 ```text

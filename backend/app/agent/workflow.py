@@ -183,12 +183,32 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         return {}
 
     def classify(state: State):
-        q = contextual_query(state).lower()
-        if any(phrase in q for phrase in ("create a ticket", "create ticket", "create a helpdesk ticket", "open a ticket", "raise a ticket")):
+        # Intent is decided from the CURRENT question only. History must never
+        # reclassify a new follow-up (e.g. a prior balance lookup would
+        # otherwise hijack "How far in advance must I submit it?" back into
+        # the leave-balance tool). Context is still used for scope gating and
+        # for the retrieval query itself.
+        q = state["question"].lower().strip()
+        if any(phrase in q for phrase in ("create a ticket", "create ticket", "create a helpdesk ticket", "create helpdesk ticket", "open a ticket", "raise a ticket")):
             return {"intent": "ticket"}
-        if any(phrase in q for phrase in ("leave balance", "days do i have", "days does e102", "how much leave do i have", "remaining leave")):
+        if any(phrase in q for phrase in ("leave balance", "days do i have", "days does e102", "how much leave do i have", "remaining leave", "leave days do i have", "many leave days")):
             return {"intent": "leave"}
-        if any(phrase in q for phrase in ("my it assets", "my equipment", "my laptop", "assigned assets", "what assets", "equipment assigned", "it assets", "assets assigned", "assets are assigned", "which assets")):
+        # Asking HOW/where to obtain equipment is a policy question even though
+        # it mentions equipment; it must not hit the personal-asset tool.
+        if re.search(r"\b(?:how|where)\b[^?]*\b(?:request|requests|requesting|order|orders|ordering|get|getting|obtain|apply|replace|replacement)\b", q):
+            return {"intent": "policy"}
+        if re.search(r"\b(?:request|requests|requesting|ordering|apply)\b[^?]*\b(?:laptop|laptops|equipment|asset|assets|device|devices|replacement)\b", q):
+            return {"intent": "policy"}
+        # Personal asset lookups (plural/singular, natural phrasing).
+        personal_asset = (
+            re.search(r"\b(?:what|which|list|show)\b[^?]*\b(?:my\s+)?(?:it\s+)?(?:assets?|laptops?|equipment|devices?)\b", q)
+            and re.search(r"\b(?:do\s+i|have|assigned|am\s+i|mine|is\s+assigned)\b", q)
+        ) or any(phrase in q for phrase in (
+            "my it assets", "my equipment", "my laptop", "my assets", "assigned assets",
+            "equipment assigned", "it assets", "assets assigned", "assets are assigned",
+            "which assets", "what assets", "list my assets", "show my assets",
+        ))
+        if personal_asset:
             return {"intent": "assets"}
         return {"intent": "policy"}
 

@@ -23,7 +23,8 @@ PII_PATTERNS = [
 # Match words rather than substrings (the former 'it' substring rule matched words such as 'with').
 HR_IT_TERMS = (
     "leave", "sick leave", "attendance", "holiday", "work from home", "remote work", "policy",
-    "benefit", "payroll", "salary", "employee", "asset", "laptop", "equipment", "password",
+    "benefit", "payroll", "salary", "employee", "asset", "assets", "laptop", "laptops",
+    "equipment", "device", "devices", "password",
     "account", "access", "helpdesk", "ticket", "onboarding", "manager", "vacation", "hr",
 )
 IT_CONTEXT = {"support", "service", "asset", "assets", "laptop", "equipment", "password", "account", "access", "software", "system", "network", "device", "devices", "helpdesk", "ticket"}

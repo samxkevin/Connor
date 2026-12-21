@@ -19,6 +19,20 @@ _MAX_CHARS = 1000
 # Minimum lexical overlap with the question for a chunk to contribute at all.
 _MIN_CHUNK_SCORE = 0.15
 
+# Questions about benefits the bundled policies never describe (leave payout,
+# cash-out, resignation settlement) must not receive unrelated annual-leave
+# text. If the question raises one of these focus topics and no retrieved
+# passage mentions it either, the extractive path refuses (empty response)
+# instead of pasting topically-related but non-responsive policy text.
+_PAYOUT_QUESTION = re.compile(
+    r"\b(?:payouts?|pay\s*out|paid\s*out|cash\s*out|cash\s+payout|resign\w*|severance|termination)\b",
+    re.IGNORECASE,
+)
+_PAYOUT_EVIDENCE = re.compile(
+    r"\b(?:payouts?|paid|cash|resign\w*|severance|termination|compensat\w*)\b",
+    re.IGNORECASE,
+)
+
 _STOPWORDS = {
     "about", "after", "also", "been", "being", "between", "from", "have", "into",
     "more", "only", "other", "should", "their", "there", "these", "they", "this",
@@ -38,7 +52,12 @@ _STOPWORDS = {
 def _stem(word: str) -> str:
     for suffix in ("ingly", "edly", "ing", "ed", "es", "s"):
         if len(word) > len(suffix) + 3 and word.endswith(suffix):
-            return word[: -len(suffix)]
+            word = word[: -len(suffix)]
+            break
+    # Collapse a doubled trailing consonant left by suffix stripping so that
+    # "submitted" and "submit" stem to the same token (not "submitt").
+    if len(word) >= 4 and word[-1] == word[-2] and word[-1] not in "lsfz":
+        word = word[:-1]
     return word
 
 
@@ -76,8 +95,20 @@ def generate_extractive_answer(question: str, evidence: list[dict[str, Any]]) ->
     question. Returns an empty string when nothing in the evidence relates to
     the question, so the workflow can refuse instead of inventing content.
     """
-    query_tokens = _tokens(str(question))
+    # compose_policy passes the contextual query (bounded history + follow-up)
+    # so the generator can resolve pronouns. Coverage and focus checks must
+    # judge the CURRENT question only, otherwise borrowed history words inflate
+    # the requirement and every follow-up refuses.
+    question_text = str(question)
+    if " Follow-up question: " in question_text:
+        question_text = question_text.rsplit(" Follow-up question: ", 1)[-1].strip()
+    query_tokens = _tokens(question_text)
     if not query_tokens:
+        return ""
+    if _PAYOUT_QUESTION.search(question_text) and not any(
+        _PAYOUT_EVIDENCE.search(str(item.get("content", ""))) for item in evidence
+    ):
+        logger.info("extractive_fallback_refused unsupported_payout_focus question=%r", question_text[:80])
         return ""
     scored: list[tuple[int, list[str], list[float], float]] = []
     for index, item in enumerate(evidence):

@@ -305,13 +305,25 @@ APP_JS = r"""() => {
   function bindVoice(){const st=byId('connor-voice-start'),en=byId('connor-voice-end');if(st&&!st.dataset.bound){st.dataset.bound='1';st.addEventListener('click',start);}if(en&&!en.dataset.bound){en.dataset.bound='1';en.addEventListener('click',end);}}
   function bindTheme(){syncThemeButton();const b=byId('connor-theme-toggle');if(b&&!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>applyTheme(root.dataset.connorTheme==='dark'?'light':'dark'));}}
   bindTheme();bindVoice();
-  // The composer is a multiline textbox (Enter inserts a newline). Send on
-  // Enter without Shift; Shift+Enter keeps the newline.
+  // Composer keyboard contract: Enter sends; Shift+Enter inserts a newline.
+  // Gradio's own handler swallows Shift+Enter without inserting anything, so
+  // the newline is written here through the native value setter (keeps the
+  // framework's input listeners bound) with default prevented.
   document.addEventListener('keydown',(e)=>{
-    if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
+    if(e.key!=='Enter'||e.isComposing)return;
     const ta=e.target;
     if(!ta||ta.tagName!=='TEXTAREA')return;
     if(!ta.offsetParent)return; // hidden tab
+    if(e.shiftKey){
+      e.preventDefault();
+      e.stopPropagation();
+      const start=ta.selectionStart,end=ta.selectionEnd;
+      const setter=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;
+      setter.call(ta,ta.value.slice(0,start)+'\n'+ta.value.slice(end));
+      ta.selectionStart=ta.selectionEnd=start+1;
+      ta.dispatchEvent(new Event('input',{bubbles:true}));
+      return;
+    }
     const send=[...document.querySelectorAll('button')].find(b=>(b.textContent||'').trim()==='Send');
     if(!send)return;
     e.preventDefault();
