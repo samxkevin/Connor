@@ -106,7 +106,7 @@ def test_readiness_reports_the_updated_local_prompt_version():
 
 def test_introduction_and_help_render_in_the_built_ui():
     """Behavior check with the FakeGradio harness: greeting, help, intro button."""
-    import test_notebook_gradio_ui as ui_fakes  # same-directory test module
+    from . import test_notebook_gradio_ui as ui_fakes  # same-directory test module
 
     from notebooks.connor_gradio_demo import CONNOR_INTRO, HELP_TEXT, ConnorGradioUI
 
@@ -157,7 +157,7 @@ def test_play_introduction_synthesizes_locally_with_graceful_failure():
     import io
     import wave as wave_mod
 
-    import test_notebook_gradio_ui as ui_fakes
+    from . import test_notebook_gradio_ui as ui_fakes
 
     from notebooks.connor_gradio_demo import CONNOR_INTRO, ConnorGradioUI
 
