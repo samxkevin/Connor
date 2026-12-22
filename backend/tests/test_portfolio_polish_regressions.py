@@ -246,7 +246,7 @@ def test_voice_routes_return_structured_recoverable_422_and_intro_audio():
                 })
             return FakeResponse(404, {"detail": "not found"})
 
-    import test_notebook_gradio_ui as ui_fakes
+    from . import test_notebook_gradio_ui as ui_fakes
 
     app = FastAPI()
     ui = ConnorGradioUI(session=FakeSession(), gradio_module=ui_fakes.FakeGradio)
