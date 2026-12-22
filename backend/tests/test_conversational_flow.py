@@ -191,4 +191,7 @@ def test_intro_constant_matches_notebook_greeting_verbatim():
     from notebooks.connor_gradio_demo import CONNOR_INTRO as NOTEBOOK_INTRO
 
     assert NOTEBOOK_INTRO == CONNOR_INTRO
-    assert "CONNOR" in CONNOR_INTRO and "authorized employee service" in CONNOR_INTRO
+    assert "C.O.N.N.O.R." in CONNOR_INTRO
+    assert "Hello, I am Connor." in CONNOR_INTRO
+    assert "Conversational Operations Navigator for Needs, Onboarding and Resolution" in CONNOR_INTRO
+    assert "authorized employee services" in CONNOR_INTRO

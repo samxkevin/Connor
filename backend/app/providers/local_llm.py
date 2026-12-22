@@ -290,7 +290,11 @@ class LocalLLMProvider:
                 "as leave balance through the authorized employee service, and helpdesk tickets. Keep it "
                 "to a few sentences."
             ),
-            "about": "Introduce yourself briefly as CONNOR, a local HR and IT assistant that cites its sources.",
+            "clarify": (
+                "Explain your previous assistant reply in simpler, plain language without inventing "
+                "any new numbers, dates, or policy rules. If there is no previous reply, say so."
+            ),
+            "about": "Introduce yourself briefly as Connor (C.O.N.N.O.R., Conversational Operations Navigator for Needs, Onboarding and Resolution), a local HR and IT assistant that cites its sources.",
         }
         system = (
             "You are CONNOR, a friendly local HR and IT assistant for company employees. "

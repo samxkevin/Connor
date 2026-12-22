@@ -49,75 +49,99 @@ _generation_detail: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 # patterns and keep their guarded paths.
 
 CONNOR_INTRO = (
-    "You are speaking with CONNOR, a local HR and IT policy assistant. "
-    "I can help with official policy questions such as annual leave, IT equipment, "
-    "password and access rules, and safe use of company accounts. For personal "
-    "information such as your leave balance or assigned equipment, I answer through "
-    "the authorized employee service using the account context configured for this "
-    "session. I always cite the policy sources I used, and I will say when the "
-    "available evidence does not support an answer. Voice and microphone features "
-    "depend on this browser's permissions and audio support."
+    "Hello, I am Connor. C.O.N.N.O.R. stands for Conversational Operations Navigator "
+    "for Needs, Onboarding and Resolution. I am here to help you understand workplace "
+    "policies, access your authorized employee services, and navigate IT support. "
+    "You can speak naturally or type your questions. I will explain what I know, "
+    "show you the sources behind policy answers, and let you know when I cannot verify something."
 )
 
 _CONVERSATIONAL_ABOUT = (
-    "I’m CONNOR, a local HR and IT policy assistant running on this machine. "
-    "I search the official policy documents for your question and quote the sources I used; "
-    "for personal details like your leave balance or assigned equipment I ask the authorized "
-    "employee service with your configured account. When the evidence doesn’t support an answer "
-    "I say so instead of guessing. In voice mode I listen, process and speak one turn at a time, "
-    "with a visible state so you always know whether you or I have the floor."
+    "I am Connor. C.O.N.N.O.R. stands for Conversational Operations Navigator for Needs, "
+    "Onboarding and Resolution. I am a local workplace assistant running on this machine to "
+    "help with HR policies, authorized employee services, and IT support. For policy questions, "
+    "I search official workplace documents and cite the sources I used. For personal details "
+    "such as your leave balance or assigned equipment, I call the authorized employee service "
+    "with your configured account. When the available evidence does not support an answer, I say "
+    "so instead of guessing."
 )
 
 _CONVERSATIONAL_HELP = (
-    "Ask me plain policy questions like “How do I request annual leave?” or “What is the password "
-    "policy?” — I answer from the policy documents and list the sources. Ask personal questions "
-    "like “What is my leave balance?” or “What are my IT assets?” — those go through the authorized "
-    "employee service for your configured account. Ask me to create a helpdesk ticket for an issue "
-    "and I will open one. If I decline, the answer names why: the evidence didn’t support it, a "
-    "safeguard blocked it, or it would touch another employee’s data. In voice mode the status "
-    "shows Idle, Listening, Processing, Speaking, or an Error with a message you can act on. "
-    "Try saying Hello, then a policy question, then your leave balance."
+    "I can help with three areas: People, Policy, and IT. "
+    "Ask policy questions like 'How do I request annual leave?' or 'What is the password policy?' "
+    "and I will answer from official policy documents with cited sources. "
+    "Ask personal questions like 'What is my remaining leave balance?' or 'What IT assets are assigned to me?' "
+    "and those go through the authorized employee service for your configured account. "
+    "Ask me to create a helpdesk ticket for an issue and I will open one. "
+    "If I decline a question, I will explain why: missing evidence, a safeguard block, or a request "
+    "for another employee's data. In voice mode the status shows Idle, Listening, Processing, Speaking, "
+    "or Error so you always know what is happening. Try saying 'How do I request annual leave?' or "
+    "'What is my remaining leave balance?'."
 )
 
+_GREETING_UNIT = (
+    r"(?:hello\s+there|hey\s+there|good\s+(?:morning|afternoon|evening)|"
+    r"hi+|hello+|hey+|howdy|yo|hiya|greetings)"
+)
 _GREETING_RE = re.compile(
-    r"^(?:hi+|hello+|hey+|howdy|yo|hiya|greetings|good\s+(?:morning|afternoon|evening)|"
-    r"hello\s+there|hey\s+there)[\s!.?,]*$",
+    rf"^(?:{_GREETING_UNIT}(?:[\s,!.?]+|$))+$",
+    re.IGNORECASE,
+)
+_LEADING_GREETING_RE = re.compile(
+    rf"^(?:{_GREETING_UNIT}[\s,!.]+)+",
     re.IGNORECASE,
 )
 _ACK_RE = re.compile(
-    r"^(?:thanks+|thank\s+you|thx|ty|ok(?:ay)?|cool|great|got\s+it|appreciate\s+(?:it|that)|"
-    r"makes\s+sense|perfect|nice|good)[\s!.?,]*$",
+    r"^(?:thanks+(?:\s+(?:a\s+lot|so\s+much|very\s+much))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|"
+    r"thx|ty|ok(?:ay)?|cool|great|got\s+it|appreciate\s+(?:it|that)|"
+    r"makes\s+sense|perfect|nice|good|sounds\s+good|understood|you(?:'re|\s+are)\s+welcome|"
+    r"no\s+problem|nice\s+to\s+meet\s+you)[\s!.?,]*$",
     re.IGNORECASE,
 )
 _BYE_RE = re.compile(
     r"^(?:bye+|goodbye|good\s+night|see\s+(?:ya|you)|talk\s+(?:to\s+you\s+)?later|ciao|"
-    r"take\s+care)[\s!.?,]*$",
+    r"take\s+care|have\s+a\s+(?:good|nice|great)\s+(?:day|one|evening))[\s!.?,]*$",
     re.IGNORECASE,
 )
 _ABOUT_RE = re.compile(
-    r"^(?:who\s+are\s+you|what(?:'s|\s+is)\s+your\s+name|what\s+can\s+you\s+do|what\s+do\s+you\s+do|"
-    r"how\s+(?:do|does)\s+(?:you|this|connor)\s+work|what\s+is\s+connor|who\s+is\s+connor|"
-    r"tell\s+me\s+about\s+(?:you|yourself|connor)|what\s+are\s+you|"
+    r"^(?:who\s+are\s+you|what(?:'s|\s+is)\s+your\s+name|what\s+can\s+you\s+do(?:\s+for\s+me)?|"
+    r"what\s+do\s+you\s+do|how\s+(?:do|does)\s+(?:you|this|connor|c\.?o\.?n\.?n\.?o\.?r\.?)\s+work|"
+    r"what\s+is\s+(?:connor|c\.?o\.?n\.?n\.?o\.?r\.?)|who\s+is\s+(?:connor|c\.?o\.?n\.?n\.?o\.?r\.?)|"
+    r"what\s+does\s+(?:your\s+name|connor|c\.?o\.?n\.?n\.?o\.?r\.?)\s+stand\s+for|"
+    r"why\s+are\s+you\s+here|why\s+do\s+you\s+exist|what(?:'s|\s+is)\s+your\s+(?:purpose|role|job)|"
+    r"tell\s+me\s+about\s+(?:you|yourself|connor|c\.?o\.?n\.?n\.?o\.?r\.?)|what\s+are\s+you|"
     r"are\s+you\s+(?:an?\s+)?(?:ai|bot|robot|human|assistant|real))[\s!.?,]*$",
     re.IGNORECASE,
 )
 _HELP_RE = re.compile(
-    r"^(?:help|how\s+do\s+i\s+use\s+(?:you|this)|what\s+should\s+i\s+ask|"
-    r"what\s+can\s+you\s+help\s+me\s+with|how\s+can\s+(?:you\s+help|i\s+use)|"
-    r"what\s+(?:topics?|questions?|kinds?|things|subjects?)\s+(?:can|do|could)\s+you\s+help(?:\s+with)?|"
-    r"what\s+kind\s+of\s+questions\s+(?:can|do)\s+you\s+(?:answer|handle|take))[\s!.?,]*$",
+    r"^(?:help(?:\s+me)?|how\s+do\s+i\s+(?:use\s+(?:you|this)|get\s+started|start)|"
+    r"what\s+(?:should|can|else\s+can)\s+i\s+ask(?:\s+you)?|"
+    r"what\s+can\s+you\s+help(?:\s+me)?\s+with|how\s+(?:can|could)\s+(?:you\s+help(?:\s+me)?|i\s+use)|"
+    r"what\s+(?:topics?|questions?|kinds?|things|subjects?)\s+(?:can|do|could)\s+you\s+help(?:\s+me)?(?:\s+with)?|"
+    r"what\s+kind\s+of\s+questions\s+(?:can|do)\s+you\s+(?:answer|handle|take)|"
+    r"what\s+are\s+your\s+capabilities|give\s+me\s+(?:some\s+)?examples)[\s!.?,]*$",
     re.IGNORECASE,
 )
+_CLARIFY_REF = (
+    r"(?:that|this|it|your\s+(?:last|previous|prior)\s+(?:answer|reply|response|message)|"
+    r"(?:that|this|the\s+last|the\s+previous)\s+"
+    r"(?:balance|number|figure|value|amount|result|answer|reply|response|explanation))"
+)
+_CLARIFY_STYLE = (
+    r"(?:\s+(?:in\s+simpler\s+terms|in\s+plain\s+(?:language|english|words)|"
+    r"more\s+simply|simply|again|for\s+me|to\s+me|please))*"
+)
 _CLARIFY_RE = re.compile(
-    r"^(?:"
-    r"what\s+do\s+you\s+mean(?:\s+by\s+that)?"
-    r"|(?:can|could|would|will)\s+you\s+explain\s+(?:what|how|why)?\s*(?:that|this)"
-    r"(?:\s+(?:balance|number|figure|value|amount|result|answer))?\s*(?:mean|means|refer\s+to|stand\s+for)?"
-    r"(?:\s+for\s+me)?"
-    r"|what\s+does\s+(?:that|this)(?:\s+(?:balance|number|figure|value|amount|result|answer))?"
-    r"\s*(?:mean|means|refer\s+to|stand\s+for)?(?:\s+for\s+me)?"
-    r"|explain\s+(?:that|this)(?:\s+(?:balance|number|figure|value|amount|result|answer))?"
-    r")[\s!.?,]*$",
+    rf"^(?:"
+    rf"what\s+do\s+you\s+mean(?:\s+by\s+{_CLARIFY_REF})?{_CLARIFY_STYLE}"
+    rf"|what\s+did\s+you\s+(?:just\s+)?say{_CLARIFY_STYLE}"
+    rf"|(?:can|could|would|will)\s+you\s+"
+    rf"(?:explain|clarify|simplify|summarize|rephrase|break\s+down|repeat)\s+"
+    rf"(?:what|how|why)?\s*{_CLARIFY_REF}(?:\s+(?:mean|means|refer\s+to|stand\s+for))?{_CLARIFY_STYLE}"
+    rf"|what\s+does\s+{_CLARIFY_REF}\s*(?:mean|means|refer\s+to|stand\s+for)?{_CLARIFY_STYLE}"
+    rf"|(?:explain|clarify|simplify|summarize|rephrase|break\s+down|repeat)\s+"
+    rf"{_CLARIFY_REF}(?:\s+(?:mean|means|refer\s+to|stand\s+for))?{_CLARIFY_STYLE}"
+    rf")[\s!.?,]*$",
     re.IGNORECASE,
 )
 _WELLBEING_RE = re.compile(
@@ -128,16 +152,7 @@ _WELLBEING_RE = re.compile(
 )
 
 
-def match_conversational(question: str) -> str | None:
-    """Return the conversational kind for a pure social turn, else None.
-
-    Patterns are full-string matches on the normalized question so a greeting
-    glued to a real request (“Hello, what is the leave policy?”) still follows
-    the guarded policy path.
-    """
-    if not isinstance(question, str):
-        return None
-    q = re.sub(r"\s+", " ", question.strip())
+def _match_social_core(q: str) -> str | None:
     for kind, pattern in (
         ("greeting", _GREETING_RE),
         ("ack", _ACK_RE),
@@ -150,6 +165,71 @@ def match_conversational(question: str) -> str | None:
         if pattern.fullmatch(q):
             return kind
     return None
+
+
+def match_conversational(question: str) -> str | None:
+    """Return the conversational kind for a pure social turn, else None.
+
+    Patterns are full-string matches on the normalized question. An optional
+    leading greeting prefix ("Hello, ") is stripped only when the remainder
+    itself is a pure social turn, so a greeting glued to a policy request
+    ("Hello, what is the leave policy?") still follows the guarded RAG path.
+    """
+    if not isinstance(question, str):
+        return None
+    q = re.sub(r"\s+", " ", question.strip())
+    if not q:
+        return None
+    direct = _match_social_core(q)
+    if direct:
+        return direct
+    remainder = _LEADING_GREETING_RE.sub("", q, count=1).strip()
+    if remainder and remainder != q:
+        return _match_social_core(remainder)
+    return None
+
+
+def _build_clarification_reply(context: list[dict[str, str]]) -> str:
+    """Explain the most recent assistant message in simpler terms without inventing facts."""
+    last_assistant = ""
+    for turn in reversed(context or []):
+        if turn.get("role") == "assistant" and isinstance(turn.get("content"), str) and turn["content"].strip():
+            last_assistant = turn["content"].strip()
+            break
+    if not last_assistant:
+        return (
+            "I do not have a previous answer in this conversation yet. "
+            "Ask a workplace policy question, check your leave balance, or check your assigned IT assets, "
+            "and I can explain it in simpler terms."
+        )
+    lower = last_assistant.lower()
+    if "remaining leave balance" in lower:
+        num_match = re.search(r"\b(\d+(?:\.\d+)?)\s+days?\b", last_assistant, re.IGNORECASE)
+        amount = f"{num_match.group(1)} days" if num_match else "your recorded balance"
+        return (
+            f"In simpler terms, you currently have {amount} available to book in the authorized employee "
+            "system for your configured account. That number is your personal balance, separate from the "
+            "general leave policy rules (such as notice period, manager approval, and carry-over limits)."
+        )
+    if lower.startswith("assigned assets:"):
+        assets_text = last_assistant.split(":", 1)[1].strip()
+        return (
+            f"In simpler terms, the authorized employee system lists these items as assigned to your "
+            f"configured account: {assets_text}. For rules on looking after or replacing equipment, "
+            "ask about the IT equipment policy."
+        )
+    if any(phrase in lower for phrase in ("couldn't verify", "couldn’t verify", "don't have enough", "don’t have enough", "can only access", "please ask an hr or it")):
+        return (
+            "In simpler terms, my last reply was a protective refusal. Either the available policy "
+            "documents did not clearly support an answer, or a scope or authorization safeguard stopped "
+            "the request. Try rephrasing as a specific HR or IT policy question, or contact HR or the IT helpdesk."
+        )
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", last_assistant) if s.strip()]
+    summary = " ".join(sentences[:3])
+    if len(summary) > 500:
+        summary = summary[:497].rsplit(" ", 1)[0] + "..."
+    return f"In simpler terms, my last answer stated: {summary}"
+
 
 
 def _llm_answer(question: str, evidence: list[dict]) -> str:
@@ -389,9 +469,9 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         text = str(int(days)) if days.is_integer() else str(days)
         # State the authorized value AND what it represents: the raw number
         # comes from the personal employee record (MCP), while the rules that
-        # govern it come from the policy documents (RAG) — never conflated.
+        # govern it come from the policy documents (RAG), never conflated.
         answer = (
-            f"Your remaining leave balance is {text} days — the number of days you can currently "
+            f"Your remaining leave balance is {text} days, which is the number of days you can currently "
             f"book in the authorized employee system for your configured account. This is your "
             f"personal balance, not a policy rule: the rules for requesting leave (notice period, "
             f"manager approval, carry-over) come from the leave policy documents, and I can answer "
@@ -489,16 +569,18 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             if kind == "greeting":
                 answer = CONNOR_INTRO
             elif kind == "ack":
-                answer = "You’re welcome. Ask me any HR or IT policy question whenever you’re ready."
+                answer = "You are welcome. Ask me any HR or IT policy question whenever you are ready."
             elif kind == "goodbye":
-                answer = "Goodbye! Your conversation stays available in this session if you return to it."
+                answer = "Goodbye. Your conversation stays available in this session if you return to it."
             elif kind == "help":
                 answer = _CONVERSATIONAL_HELP
             elif kind == "wellbeing":
                 answer = (
-                    "I’m running locally on this machine and everything is ready. "
+                    "I am running locally on this machine and everything is ready. "
                     "How can I help you with an HR or IT question today?"
                 )
+            elif kind == "clarify":
+                answer = _build_clarification_reply(state.get("context") or [])
             else:
                 answer = _CONVERSATIONAL_ABOUT
         _generation_path.set("conversational")

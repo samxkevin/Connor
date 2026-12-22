@@ -278,9 +278,20 @@ async def voice(file: UploadFile = File(...), context_json: str = Form("[]")):
         raise
     except ValueError as exc:
         message = str(exc)
-        if "duration limit" in message or "too short" in message or "silent" in message:
-            raise HTTPException(status_code=422, detail=message) from None
-        raise HTTPException(status_code=422, detail="Audio could not be transcribed as a valid question") from None
+        lower = message.lower()
+        if "duration limit" in lower:
+            detail = message
+        elif "too short" in lower:
+            detail = "Audio was too short to capture speech. Please speak again."
+        elif "silent" in lower or "no audio stream" in lower or "no decodable samples" in lower:
+            detail = "No speech was detected in that audio. Please try again."
+        elif "empty" in lower or "unintelligible" in lower:
+            detail = "I could not understand that. Please try again."
+        elif "decoded" in lower or "non-finite" in lower:
+            detail = "Audio format could not be decoded. Please try speaking again."
+        else:
+            detail = "Audio could not be transcribed as a valid question"
+        raise HTTPException(status_code=422, detail=detail) from None
     except RuntimeError as exc:
         message = str(exc).lower()
         if "recognition" in message or "transcription" in message:

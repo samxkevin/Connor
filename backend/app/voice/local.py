@@ -219,15 +219,25 @@ def transcribe_audio_with_confidence(audio: bytes) -> tuple[str, float | None]:
         raise RuntimeError("Local speech recognition failed during inference") from exc
     _last_confidence.set(confidence)
     if not transcript or len(transcript) > 2000:
-        raise ValueError("Speech recognition returned an empty or oversized transcript")
+        raise _AudioValidationError("Speech recognition returned an empty or unintelligible transcript")
     return transcript, confidence
+
+
+def prepare_text_for_speech(text: str) -> str:
+    """Normalize stylized branding so TTS pronounces 'Connor' naturally."""
+    import re
+    cleaned = re.sub(r"\bC\.O\.N\.N\.O\.R\.?", "Connor", text)
+    cleaned = re.sub(r"\bCONNOR\b", "Connor", cleaned)
+    return cleaned.strip()[:4000]
 
 
 def synthesize_wav(text: str) -> bytes:
     """Synthesize only already-redacted response text and return in-memory WAV bytes."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Speech text is empty")
-    safe_text = text.strip()[:4000]
+    safe_text = prepare_text_for_speech(text)
+    if not safe_text:
+        raise ValueError("Speech text is empty")
     try:
         import soundfile as sf
         pipeline = _tts_pipeline()

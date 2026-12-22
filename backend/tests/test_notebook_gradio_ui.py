@@ -162,19 +162,19 @@ def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     assert "#050605" not in ui.blocks.kwargs["css"]
     assert "Roboto+Serif" in ui.blocks.kwargs["css"] and "Roboto+Mono" in ui.blocks.kwargs["css"]
     assert "#connor-atmosphere" in ui.blocks.kwargs["css"] and "--pointer-x" in ui.blocks.kwargs["css"]
-    assert "font:400 clamp" in ui.blocks.kwargs["css"] and "font:800" not in ui.blocks.kwargs["css"]
+    assert "font: 400 clamp" in ui.blocks.kwargs["css"] and "font: 800" not in ui.blocks.kwargs["css"]
     assert "footer" in ui.blocks.kwargs["css"]
     assert "--button-primary-background-fill:var(--accent)" in ui.blocks.kwargs["css"]
     assert "connor-intro-copy" in ui.blocks.kwargs["css"] and "connor-tagline" in ui.blocks.kwargs["css"]
     assert "connor-compose-row" in ui.blocks.kwargs["css"] and "min-height:60px" in ui.blocks.kwargs["css"]
-    assert "orange" not in ui.blocks.kwargs["css"].lower()
+    assert "--accent-2" in ui.blocks.kwargs["css"] and "#f97316" in ui.blocks.kwargs["css"].lower()
     assert "C.starting" in ui.blocks.kwargs["js"] and "fetchDeadline" in ui.blocks.kwargs["js"]
     assert "Microphone permission is taking too long" in ui.blocks.kwargs["js"]
-    assert "min-width:0" in ui.blocks.kwargs["css"] and "max-width" in ui.blocks.kwargs["css"]
+    assert "min-width: 0" in ui.blocks.kwargs["css"] and "max-width" in ui.blocks.kwargs["css"]
     assert "/connor-voice/health" in ui.blocks.kwargs["js"]
     # Freeze regression: theme-button writes must be guarded and the pointer
     # gradient must live on a scoped glow layer (not documentElement).
-    assert "b.textContent!==text" in ui.blocks.kwargs["js"]
+    assert "b.textContent !== text" in ui.blocks.kwargs["js"]
     assert "connor-glow" in ui.blocks.kwargs["js"] and "connor-glow" in ui.blocks.kwargs["css"]
     assert "prefers-reduced-motion" in ui.blocks.kwargs["js"]
     assert "concurrency_id" not in str(ui.blocks.kwargs)  # wiring asserted below via events

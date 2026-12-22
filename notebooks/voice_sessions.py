@@ -32,6 +32,52 @@ def _sniff_mime(raw: bytes, supplied: str) -> str:
     raise ValueError("The browser audio format could not be identified; use the recorded-audio fallback.")
 
 
+class RecoverableVoiceError(ValueError):
+    """Transcription or audio segment failure that must NOT terminate the session."""
+
+    def __init__(self, message: str, error_code: str = "unintelligible"):
+        super().__init__(message)
+        self.error_code = error_code
+        self.recoverable = True
+
+
+class SessionExpiredError(ValueError):
+    """Session does not exist or has expired."""
+
+    def __init__(self, message: str = "Voice session expired. Start a new session."):
+        super().__init__(message)
+        self.error_code = "session_expired"
+        self.recoverable = False
+
+
+def classify_voice_error(message: str) -> tuple[str, bool, str]:
+    """Return (error_code, recoverable, friendly_message) for a voice error string."""
+    lower = (message or "").lower()
+    if "expired" in lower and "session" in lower:
+        return "session_expired", False, "Voice session expired. Start a new session."
+    if "already processed" in lower:
+        return "duplicate_turn", True, "That utterance was already processed. Listening again."
+    if "too short" in lower or "incomplete audio" in lower or "empty audio" in lower:
+        return "too_short", True, "I did not hear enough speech. Please try again."
+    if "no speech" in lower or "silent" in lower or "no audio stream" in lower or "no decodable" in lower:
+        return "no_speech", True, "I did not hear any speech. Please try again."
+    if (
+        "could not understand" in lower
+        or "could not be transcribed" in lower
+        or "unintelligible" in lower
+        or "empty or oversized" in lower
+        or "empty transcript" in lower
+    ):
+        return "unintelligible", True, "I could not understand that. Please try again."
+    if "format" in lower or "decode" in lower or "non-finite" in lower:
+        return "invalid_audio", True, "That audio recording could not be processed. Please try speaking again."
+    if "too large" in lower or "duration limit" in lower or "limited to" in lower:
+        return "too_long", True, "That turn was too long. Please try a shorter question."
+    if "unavailable" in lower or "http 503" in lower or "http 502" in lower:
+        return "server_error", True, "Voice processing is temporarily unavailable. You can try speaking again or use text chat."
+    return "unintelligible", True, "I could not understand that. Please try again."
+
+
 @dataclass
 class VoiceSession:
     session_id: str
@@ -40,6 +86,7 @@ class VoiceSession:
     lock: threading.Lock = field(default_factory=threading.Lock)
     completed_turns: set[str] = field(default_factory=set)
     transcript: list[dict[str, str]] = field(default_factory=list)
+    intro_seeded: bool = False
 
 
 class VoiceSessionStore:
@@ -71,6 +118,28 @@ class VoiceSessionStore:
             self._sessions[session_id] = VoiceSession(session_id)
             return session_id
 
+    def exists(self, session_id: str) -> bool:
+        with self._lock:
+            self._expire()
+            return session_id in self._sessions
+
+    def seed_intro(self, session_id: str, intro_text: str) -> bool:
+        """Record the assistant introduction exactly once per voice session."""
+        with self._lock:
+            self._expire()
+            session = self._sessions.get(session_id)
+        if session is None:
+            raise SessionExpiredError()
+        with session.lock:
+            session.last_seen = self.clock()
+            if session.intro_seeded:
+                return False
+            if isinstance(intro_text, str) and intro_text.strip():
+                session.transcript.append({"role": "assistant", "content": intro_text.strip()[:1000]})
+                session.transcript = session.transcript[-24:]
+            session.intro_seeded = True
+            return True
+
     def end(self, session_id: str) -> bool:
         with self._lock:
             return self._sessions.pop(session_id, None) is not None
@@ -80,31 +149,54 @@ class VoiceSessionStore:
             self._expire()
             session = self._sessions.get(session_id)
         if session is None:
-            raise ValueError("Voice session expired. Start a new session.")
+            raise SessionExpiredError()
         if not turn_id or len(turn_id) > 80:
-            raise ValueError("Voice turn identifier is invalid.")
-        mime_type = _sniff_mime(raw, mime_type)
+            raise RecoverableVoiceError("Voice turn identifier is invalid.", "invalid_turn")
+        try:
+            mime_type = _sniff_mime(raw, mime_type)
+        except ValueError as exc:
+            raise RecoverableVoiceError(str(exc), "invalid_audio") from None
         if not isinstance(raw, bytes) or len(raw) < 128:
-            raise ValueError("The browser sent an empty or incomplete audio recording; please try again.")
+            raise RecoverableVoiceError(
+                "The browser sent an empty or incomplete audio recording; please try again.",
+                "too_short",
+            )
         if len(raw) > MAX_RAW_AUDIO_BYTES:
-            raise ValueError("That utterance is too large. Please speak in shorter turns.")
+            raise RecoverableVoiceError(
+                "That utterance is too large. Please speak in shorter turns.",
+                "too_long",
+            )
         with session.lock:
             if turn_id in session.completed_turns:
-                raise ValueError("This voice turn was already processed; continue speaking for the next turn.")
+                raise RecoverableVoiceError(
+                    "This voice turn was already processed; continue speaking for the next turn.",
+                    "duplicate_turn",
+                )
             session.last_seen = self.clock()
-            if self.decoder is None:
-                from app.voice.local import decode_audio
-                decoded = decode_audio(raw)
-            else:
-                decoded = self.decoder(raw)
+            try:
+                if self.decoder is None:
+                    from app.voice.local import decode_audio
+                    decoded = decode_audio(raw)
+                else:
+                    decoded = self.decoder(raw)
+            except ValueError as exc:
+                code, _rec, _friendly = classify_voice_error(str(exc))
+                raise RecoverableVoiceError(str(exc), code) from None
             samples = getattr(decoded, "size", None)
             if samples is not None and samples / 16000 > MAX_AUDIO_SECONDS:
-                raise ValueError(f"Voice turns are limited to {MAX_AUDIO_SECONDS} seconds.")
+                raise RecoverableVoiceError(
+                    f"Voice turns are limited to {MAX_AUDIO_SECONDS} seconds.",
+                    "too_long",
+                )
             if self.turn_handler is None:
                 raise RuntimeError("Voice processing is not configured.")
             context = [dict(turn) for turn in session.transcript[-6:]]
-            with self._inference_lock:
-                result = self.turn_handler(raw, mime_type, turn_id, context)
+            try:
+                with self._inference_lock:
+                    result = self.turn_handler(raw, mime_type, turn_id, context)
+            except ValueError as exc:
+                code, _rec, _friendly = classify_voice_error(str(exc))
+                raise RecoverableVoiceError(str(exc), code) from None
             if not isinstance(result, dict):
                 raise RuntimeError("Voice service returned an invalid response.")
             session.completed_turns.add(turn_id)
@@ -115,9 +207,9 @@ class VoiceSessionStore:
                 transcript = result.get("transcript")
                 answer = result.get("answer")
                 if isinstance(transcript, str) and transcript.strip():
-                    session.transcript.append({"role": "user", "content": transcript[:2000]})
+                    session.transcript.append({"role": "user", "content": transcript[:1000]})
                 if isinstance(answer, str) and answer.strip():
-                    session.transcript.append({"role": "assistant", "content": answer[:2000]})
+                    session.transcript.append({"role": "assistant", "content": answer[:1000]})
                 session.transcript = session.transcript[-24:]
             result["received_audio_bytes"] = len(raw)
             result["turn_id"] = turn_id
@@ -131,13 +223,13 @@ class VoiceSessionStore:
         re-submitted only after an explicit Confirm action (never silently).
         """
         if not isinstance(transcript, str) or not transcript.strip() or len(transcript) > 2000:
-            raise ValueError("Confirmed transcript is invalid.")
+            raise RecoverableVoiceError("Confirmed transcript is invalid.", "invalid_transcript")
         text = transcript.strip()
         with self._lock:
             self._expire()
             session = self._sessions.get(session_id)
         if session is None:
-            raise ValueError("Voice session expired. Start a new session.")
+            raise SessionExpiredError()
         with session.lock:
             session.last_seen = self.clock()
             if self.confirm_handler is None:
@@ -148,9 +240,9 @@ class VoiceSessionStore:
             if not isinstance(result, dict):
                 raise TypeError("Voice service returned an invalid response.")
             answer = result.get("answer")
-            session.transcript.append({"role": "user", "content": text[:2000]})
+            session.transcript.append({"role": "user", "content": text[:1000]})
             if isinstance(answer, str) and answer.strip():
-                session.transcript.append({"role": "assistant", "content": answer[:2000]})
+                session.transcript.append({"role": "assistant", "content": answer[:1000]})
             session.transcript = session.transcript[-24:]
             result.setdefault("transcript", text)
             result["session_id"] = session_id
