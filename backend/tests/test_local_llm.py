@@ -55,6 +55,36 @@ def test_cpu_model_selection_uses_available_not_total_ram():
         choose_model(HardwareProfile(False, None, 0.0, 0.0), "local/custom-model")
 
 
+def test_local_checkpoint_dir_runs_under_a_lower_ram_floor(tmp_path):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "model.safetensors").write_bytes(b"x" * 2048)
+    chosen = choose_model(HardwareProfile(False, None, 0.0, 2.6), str(tmp_path))
+    assert chosen.device == "cpu" and not chosen.load_in_4bit
+    assert chosen.expected_weight_gb == 1.0
+
+
+def test_local_checkpoint_dir_still_requires_minimum_ram(tmp_path):
+    import pytest
+
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "model.safetensors").write_bytes(b"x" * 2048)
+    # Below the 1.6 GiB checkpoint floor the provider must still refuse to load
+    # rather than risk an out-of-memory crash mid-generation.
+    with pytest.raises(MemoryError, match="available system RAM"):
+        choose_model(HardwareProfile(False, None, 0.0, 1.4), str(tmp_path))
+
+
+def test_local_gguf_uses_three_gb_floor_and_reports_compact_weight(tmp_path):
+    import pytest
+
+    gguf = tmp_path / "model.gguf"
+    gguf.write_bytes(b"GGUF")
+    chosen = choose_model(HardwareProfile(False, None, 0.0, 3.2), str(gguf))
+    assert chosen.device == "cpu" and chosen.expected_weight_gb == 1.0
+    with pytest.raises(MemoryError, match="available system RAM"):
+        choose_model(HardwareProfile(False, None, 0.0, 2.9), str(gguf))
+
+
 def test_detect_hardware_records_available_system_ram(monkeypatch):
     import importlib
 

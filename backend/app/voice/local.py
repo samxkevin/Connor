@@ -47,25 +47,56 @@ def _stt_model():
 
 @lru_cache(maxsize=1)
 def _tts_pipeline():
-    from kokoro import KPipeline
+    """Local Kokoro speech synthesis with an honest two-backend chain.
 
-    if _cuda_available():
-        try:
-            return KPipeline(lang_code="a", repo_id=settings.tts_model, device="cuda")
-        except Exception as gpu_error:
-            try:
-                return KPipeline(lang_code="a", repo_id=settings.tts_model, device="cpu")
-            except Exception as cpu_error:
-                raise RuntimeError(
-                    "Local speech synthesis failed on both CUDA and CPU. "
-                    f"CUDA error: {type(gpu_error).__name__}; CPU error: {type(cpu_error).__name__}."
-                ) from cpu_error
+    1. The classic ``kokoro`` KPipeline when its runtime and weights are
+       available (e.g. a notebook runtime that can fetch them).
+    2. A fully offline ONNX backend (pip-shipped Kokoro-82M int8 weights and
+       the 54-voice pack, no network at all) that exposes the same
+       ``(graphemes, phonemes, audio)`` iteration the synthesizer consumes.
+
+    Raises RuntimeError when neither local backend loads; no remote fallback
+    is ever configured.
+    """
+    first_error: Exception | None = None
     try:
+        from kokoro import KPipeline
+
+        if _cuda_available():
+            try:
+                return KPipeline(lang_code="a", repo_id=settings.tts_model, device="cuda")
+            except Exception as gpu_error:
+                try:
+                    return KPipeline(lang_code="a", repo_id=settings.tts_model, device="cpu")
+                except Exception as cpu_error:
+                    raise RuntimeError(
+                        "Local speech synthesis failed on both CUDA and CPU. "
+                        f"CUDA error: {type(gpu_error).__name__}; CPU error: {type(cpu_error).__name__}."
+                    ) from cpu_error
         return KPipeline(lang_code="a", repo_id=settings.tts_model, device="cpu")
+    except Exception as exc:  # noqa: BLE001
+        first_error = exc
+    try:
+        import vrp_kokoro_model
+        import vrp_kokoro_voices
+        from kokoro_onnx import Kokoro
+
+        kokoro = Kokoro(vrp_kokoro_model.MODEL, vrp_kokoro_voices.VOICES)
+
+        class _OfflineKokoroPipeline:
+            """KPipeline-compatible iterator over the offline ONNX backend."""
+
+            def __call__(self, text: str, voice: str = "am_michael", speed: float = 1.0):
+                audio, _sample_rate = kokoro.create(text, voice=voice, speed=float(speed))
+                yield None, None, audio
+
+        return _OfflineKokoroPipeline()
     except Exception as exc:
         raise RuntimeError(
-            "Local speech synthesis could not load on CPU. Check Kokoro, PyTorch, the selected voice, "
-            "system memory, and model download access."
+            "Local speech synthesis could not load on CPU. Check Kokoro, the selected voice, "
+            f"system memory, and local model availability (classic runtime: "
+            f"{type(first_error).__name__ if first_error is not None else 'unavailable'}; "
+            f"offline ONNX runtime: {type(exc).__name__})."
         ) from exc
 
 
@@ -164,7 +195,8 @@ def transcribe_audio_with_confidence(audio: bytes) -> tuple[str, float | None]:
             # output into this utterance.
             condition_on_previous_text=False,
             initial_prompt=ASR_INITIAL_PROMPT,
-            hotwords=ASR_HOTWORDS,
+            # faster-whisper accepts the hotword bias as one string, not a list.
+            hotwords=", ".join(ASR_HOTWORDS),
         )
         parts: list[str] = []
         weighted_sum = 0.0

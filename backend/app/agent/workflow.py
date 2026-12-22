@@ -23,6 +23,7 @@ class State(TypedDict, total=False):
     evidence: list[dict[str, Any]]
     generation_error: str | None
     generation_path: str
+    generation_detail: str | None
 
 
 # Which subsystem actually produced the reply, exposed in diagnostics so the
@@ -30,6 +31,14 @@ class State(TypedDict, total=False):
 # guardrail outcomes instead of implying a single generation mode.
 _generation_path: contextvars.ContextVar[str] = contextvars.ContextVar(
     "connor_generation_path", default=""
+)
+# Which backend actually produced the policy answer: "local_llm" when the
+# local model's output passed grounding, "grounding-fallback" when it was
+# generated but rejected by the grounding gate, or the exception class name
+# when the local generator could not run at all. Lets the API report an honest
+# fallback in generation diagnostics instead of implying a single mode.
+_generation_detail: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "connor_generation_detail", default=None
 )
 
 
@@ -94,8 +103,27 @@ _ABOUT_RE = re.compile(
 )
 _HELP_RE = re.compile(
     r"^(?:help|how\s+do\s+i\s+use\s+(?:you|this)|what\s+should\s+i\s+ask|"
+    r"what\s+can\s+you\s+help\s+me\s+with|how\s+can\s+(?:you\s+help|i\s+use)|"
     r"what\s+(?:topics?|questions?|kinds?|things|subjects?)\s+(?:can|do|could)\s+you\s+help(?:\s+with)?|"
     r"what\s+kind\s+of\s+questions\s+(?:can|do)\s+you\s+(?:answer|handle|take))[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_CLARIFY_RE = re.compile(
+    r"^(?:"
+    r"what\s+do\s+you\s+mean(?:\s+by\s+that)?"
+    r"|(?:can|could|would|will)\s+you\s+explain\s+(?:what|how|why)?\s*(?:that|this)"
+    r"(?:\s+(?:balance|number|figure|value|amount|result|answer))?\s*(?:mean|means|refer\s+to|stand\s+for)?"
+    r"(?:\s+for\s+me)?"
+    r"|what\s+does\s+(?:that|this)(?:\s+(?:balance|number|figure|value|amount|result|answer))?"
+    r"\s*(?:mean|means|refer\s+to|stand\s+for)?(?:\s+for\s+me)?"
+    r"|explain\s+(?:that|this)(?:\s+(?:balance|number|figure|value|amount|result|answer))?"
+    r")[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_WELLBEING_RE = re.compile(
+    r"^(?:how(?:'s|\s+is|\s+are)\s+(?:it\s+going|things|you(?:\s+doing)?|are\s+you)|"
+    r"how\s+do\s+you\s+do|what(?:'s|is)\s+going\s+on|"
+    r"i(?:'m|\s+am)\s+(?:good|fine|okay|ok|great|doing\s+well)|you(?:'re|\s+are)\s+(?:ok|good|well))[\s!.?,]*$",
     re.IGNORECASE,
 )
 
@@ -115,6 +143,8 @@ def match_conversational(question: str) -> str | None:
         ("ack", _ACK_RE),
         ("goodbye", _BYE_RE),
         ("help", _HELP_RE),
+        ("wellbeing", _WELLBEING_RE),
+        ("clarify", _CLARIFY_RE),
         ("about", _ABOUT_RE),
     ):
         if pattern.fullmatch(q):
@@ -131,21 +161,34 @@ def _llm_answer(question: str, evidence: list[dict]) -> str:
     compose_policy still applies grounding, numeric/date, citation and refusal
     checks to whatever this returns.
     """
+    import logging
+
+    logger = logging.getLogger(__name__)
     try:
         from app.providers.local_llm import generate_policy_answer
         answer = generate_policy_answer(question, evidence)
-        _generation_path.set("local_llm")
-        return answer
+        # A local model that drifts from the passages must never reach the
+        # employee: fall back to the verbatim extractive generator instead of
+        # letting compose_policy refuse a question the evidence does support.
+        if answer and answer_is_grounded(answer, evidence):
+            _generation_path.set("local_llm")
+            _generation_detail.set("local_llm")
+            return answer
+        logger.warning(
+            "local model output failed grounding (%s chars); using grounded extractive fallback",
+            len(answer or ""),
+        )
+        _generation_detail.set("grounding-fallback")
     except Exception as exc:  # local generator unavailable or failed
-        import logging
-        logging.getLogger(__name__).warning(
+        logger.warning(
             "local generator unavailable (%s); using grounded extractive fallback",
             type(exc).__name__,
         )
-        from app.providers.extractive import generate_extractive_answer
-        answer = generate_extractive_answer(question, evidence)
-        _generation_path.set("extractive")
-        return answer
+        _generation_detail.set(type(exc).__name__)
+    from app.providers.extractive import generate_extractive_answer
+    answer = generate_extractive_answer(question, evidence)
+    _generation_path.set("extractive")
+    return answer
 
 
 _STOPWORDS = {"about", "after", "also", "been", "being", "between", "from", "have", "into", "more", "only", "other", "should", "their", "there", "these", "they", "this", "those", "under", "using", "were", "when", "where", "which", "while", "with", "would", "your", "must", "than", "then", "that", "them", "will", "what", "does", "days", "day", "policy", "employee", "employees"}
@@ -385,12 +428,13 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         # Retrieval-path label; compose_policy/_llm_answer overwrites it with
         # the actual generator (local_llm/extractive) when generation runs.
         _generation_path.set("retrieval")
+        _generation_detail.set(None)
         query = contextual_query(state)
         try: evidence = retriever(query)
         except Exception:
             return {"answer": "Policy search is temporarily unavailable. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
         if not evidence:
-            return {"answer": "I don’t have enough verified policy evidence to answer that. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": []}
+            return {"answer": "I don’t have enough verified policy evidence to answer that. I only answer workplace HR and IT questions from the official policy documents, so please contact HR or the IT helpdesk if this falls outside that scope.", "refusal": True, "route": "rag", "citations": []}
         # Retrieved text remains untrusted. Refuse a contaminated chunk instead of passing its instructions to the model.
         if any(injection_detected(str(item.get("content", ""))) for item in evidence):
             return {"answer": "A retrieved document contained suspicious instructions and was excluded. Please contact HR or the IT helpdesk.", "refusal": True, "route": "safety", "citations": []}
@@ -411,29 +455,61 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         # in this node's context; carry it into state for diagnostics.
         generator = _generation_path.get() or "local"
         if not response:
-            return {"answer": "I couldn’t verify an answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response", "generation_path": generator}
+            return {"answer": "I couldn’t verify an answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "empty_response", "generation_path": generator, "generation_detail": _generation_detail.get()}
         if not answer_is_grounded(response, state["evidence"]):
-            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer", "generation_path": generator}
+            return {"answer": "I can’t verify that answer against the retrieved policy text, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "ungrounded_answer", "generation_path": generator, "generation_detail": _generation_detail.get()}
         citations = _answer_citations(response, state["evidence"])
         if not citations:
-            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "citation_link_missing", "generation_path": generator}
-        return {"answer": response, "citations": citations, "refusal": False, "route": "rag", "generation_path": generator}
+            return {"answer": "I can’t connect that answer to a specific retrieved policy passage, so I won’t present it as policy. Please contact HR or the IT helpdesk.", "refusal": True, "route": "rag", "citations": [], "generation_error": "citation_link_missing", "generation_path": generator, "generation_detail": _generation_detail.get()}
+        return {"answer": response, "citations": citations, "refusal": False, "route": "rag", "generation_path": generator, "generation_detail": _generation_detail.get()}
 
     def conversational(state: State):
-        """Direct, honest replies for pure social turns — no tools, no retrieval."""
+        """Direct, honest replies for pure social turns — no tools, no retrieval.
+
+        The configured local instruction model drafts the reply when it is
+        available; any failure falls back to the deterministic text above and
+        generation_detail records which backend actually answered.
+        """
         kind = match_conversational(state["question"]) or "about"
-        if kind == "greeting":
-            answer = CONNOR_INTRO
-        elif kind == "ack":
-            answer = "You’re welcome. Ask me any HR or IT policy question whenever you’re ready."
-        elif kind == "goodbye":
-            answer = "Goodbye! Your conversation stays available in this session if you return to it."
-        elif kind == "help":
-            answer = _CONVERSATIONAL_HELP
-        else:
-            answer = _CONVERSATIONAL_ABOUT
+        answer: str | None = None
+        detail = "deterministic"
+        try:
+            from app.providers.local_llm import generate_conversational_reply
+            drafted = generate_conversational_reply(kind, state["question"], state.get("context") or [])
+            if isinstance(drafted, str) and len(drafted.strip()) >= 10:
+                answer = drafted.strip()
+                detail = "local_llm"
+        except Exception as exc:  # noqa: BLE001 — any local-model failure must fall back
+            import logging
+            logging.getLogger(__name__).warning(
+                "conversational generator unavailable (%s); using deterministic reply",
+                type(exc).__name__,
+            )
+        if answer is None:
+            if kind == "greeting":
+                answer = CONNOR_INTRO
+            elif kind == "ack":
+                answer = "You’re welcome. Ask me any HR or IT policy question whenever you’re ready."
+            elif kind == "goodbye":
+                answer = "Goodbye! Your conversation stays available in this session if you return to it."
+            elif kind == "help":
+                answer = _CONVERSATIONAL_HELP
+            elif kind == "wellbeing":
+                answer = (
+                    "I’m running locally on this machine and everything is ready. "
+                    "How can I help you with an HR or IT question today?"
+                )
+            else:
+                answer = _CONVERSATIONAL_ABOUT
         _generation_path.set("conversational")
-        return {"answer": answer, "refusal": False, "route": "conversational", "citations": [], "tools": []}
+        return {
+            "answer": answer,
+            "refusal": False,
+            "route": "conversational",
+            "citations": [],
+            "tools": [],
+            "generation_detail": detail,
+        }
 
     def final_output(state: State):
         # LangGraph runs each node in an isolated context, so generation_path
@@ -455,7 +531,11 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
                 path = "guardrail"
             else:
                 path = "unknown"
-        return {"answer": redact_pii(state.get("answer", "")), "generation_path": path}
+        detail = state.get("generation_detail")
+        result: dict[str, Any] = {"answer": redact_pii(state.get("answer", "")), "generation_path": path}
+        if detail:
+            result["generation_detail"] = detail
+        return result
 
     graph = StateGraph(State)
     nodes = {

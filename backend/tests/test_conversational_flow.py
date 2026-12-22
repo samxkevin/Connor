@@ -166,6 +166,26 @@ def test_pronoun_followup_after_balance_still_gets_the_grounded_policy_answer():
     assert followup["citations"]
 
 
+def test_wellbeing_help_and_clarify_turns_stay_conversational():
+    """How-are-you, capability questions and 'explain that' follow-ups are
+    social turns: conversational route, no retrieval, no tools, and the
+    deterministic backend is honestly reported when the local model is off."""
+    graph, calls = _graph()
+    for question in (
+        "How are you?",
+        "What can you help me with?",
+        "Can you explain what that balance means?",
+        "Can you explain what that balance means for me?",
+        "What do you mean?",
+    ):
+        result = graph.invoke({"question": question})
+        assert result["refusal"] is False, (question, result)
+        assert result["route"] == "conversational", question
+        assert result["generation_path"] == "conversational", question
+        assert result["generation_detail"] == "deterministic", question
+        assert calls["retriever"] == [] and calls["mcp"] == [], question
+
+
 def test_intro_constant_matches_notebook_greeting_verbatim():
     """The typed-Hello reply and the session's first chat message are one text."""
     from notebooks.connor_gradio_demo import CONNOR_INTRO as NOTEBOOK_INTRO

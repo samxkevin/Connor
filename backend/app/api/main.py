@@ -58,6 +58,10 @@ class AskResponse(BaseModel):
     # conversational | retrieval | guardrail | local. Honest diagnostics only;
     # never implies remote inference.
     generation_path: str | None = None
+    # For conversational turns: which backend actually answered —
+    # local_llm (the configured instruction model) or deterministic
+    # (the built-in reply used when the local model is unavailable).
+    generation_detail: str | None = None
 
 @lru_cache(maxsize=1)
 def _graph():
@@ -165,6 +169,7 @@ def _answer_question(body: AskRequest) -> AskResponse:
         tools=result.get("tools", []),
         generation_error=result.get("generation_error"),
         generation_path=result.get("generation_path"),
+        generation_detail=result.get("generation_detail"),
     )
 
 
