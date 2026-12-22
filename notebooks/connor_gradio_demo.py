@@ -274,6 +274,11 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   display: none !important;
 }
 .tab-wrapper {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  position: relative !important;
+  z-index: 2 !important;
   border-bottom: 1px solid var(--line) !important;
   margin-bottom: 16px !important;
   padding-bottom: 0 !important;
@@ -282,6 +287,8 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
 .tab-wrapper > .tab-container[role="tablist"] {
   display: flex !important;
   flex-wrap: wrap !important;
+  height: auto !important;
+  min-height: 0 !important;
   gap: 6px !important;
   overflow: visible !important;
   border: 0 !important;
@@ -2294,7 +2301,7 @@ class ConnorGradioUI:
                         gr.Markdown("Suggested: **How do I request annual leave?** · **What is my remaining leave balance?** · **What IT assets are assigned to me?**")
                     with gr.Row(elem_classes=["connor-intro-bar"]):
                         intro_play = gr.Button("Play introduction", elem_id="connor-intro-play")
-                        intro_note = gr.Markdown("Press Play introduction to hear Connor introduce himself.", elem_id="connor-intro-note")
+                        intro_note = gr.HTML("Press Play introduction to hear Connor introduce himself.", elem_id="connor-intro-note")
                     intro_audio = gr.Audio(
                         label="Spoken introduction",
                         type="filepath",

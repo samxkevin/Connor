@@ -329,3 +329,7 @@ def test_ui_branding_orange_accent_themes_and_duplicate_tab_fix():
     assert "errorDebounceMs" in APP_JS
     assert "playIntroFromChat" in APP_JS
     assert "/connor-voice/intro" in APP_JS
+    # Prevent Gradio 5 MarkdownCode.svelte 'Element is not in the DOM' console errors
+    ui_src = Path(__file__).resolve().parents[2].joinpath("notebooks", "connor_gradio_demo.py").read_text(encoding="utf-8")
+    assert 'intro_note = gr.HTML(' in ui_src
+    assert 'intro_note = gr.Markdown(' not in ui_src

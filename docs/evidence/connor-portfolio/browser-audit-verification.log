@@ -1,0 +1,75 @@
+=== 1. CHAT INTRO PLAYBACK (SYNTHETIC 2.2s FIXTURE WAV) ===
+{
+  "mid": {
+    "visible": true,
+    "paused": false,
+    "currentTime": 0.316424,
+    "duration": 2.2,
+    "readyState": 4,
+    "note": "Playing introduction (Connor)."
+  },
+  "end": {
+    "ended": true,
+    "currentTime": 2.2,
+    "duration": 2.2,
+    "note": "Introduction finished. Press Play introduction to listen again."
+  }
+}
+=== 1b. EXACT /api/tts PAYLOAD ===
+{
+  "calls": [
+    "Hello, I am Connor. C.O.N.N.O.R. stands for Conversational Operations Navigator for Needs, Onboarding and Resolution. I am here to help you understand workplace policies, access your authorized employee services, and navigate IT support. You can speak naturally or type your questions. I will explain what I know, show you the sources behind policy answers, and let you know when I cannot verify something."
+  ],
+  "mock_intro_wav_seconds": 2.2,
+  "mock_reply_wav_seconds": 1.2
+}
+=== 2. MULTI-TURN CHAT CHECK === user_bubbles=3
+=== 3. VOICE START + INTRO ONCE ===
+{
+  "state": "speaking",
+  "status_text": "Connor is speaking \u00b7 mic paused",
+  "intro_count": 1,
+  "session_id": "a09cb8f04f3a4c23a1e249718d5efabb4790d32f2ddc4b0e",
+  "stop_disabled": false,
+  "end_disabled": false,
+  "mic_on_while_speaking": false
+}
+=== 4. STOP PLAYBACK VS END SESSION ===
+{
+  "active": true,
+  "same_session": "a09cb8f04f3a4c23a1e249718d5efabb4790d32f2ddc4b0e",
+  "mic_on": true,
+  "start_disabled": true,
+  "end_disabled": false
+}
+=== 5. RECOVERABLE 422 + NEXT TURN ===
+{
+  "sid": "a09cb8f04f3a4c23a1e249718d5efabb4790d32f2ddc4b0e",
+  "r1_status": 422,
+  "r1_recoverable": true,
+  "r1_code": "unintelligible",
+  "r1_detail": "I could not understand that. Please try again.",
+  "r2_status": 200,
+  "r2_same_session": true,
+  "still_active": true
+}
+=== 6. END SESSION CLEANUP: OK ===
+=== 7. LIGHT MODE & MOBILE NAVIGATION: OK ===
+[
+  {
+    "text": "Text conversation",
+    "visible": true
+  },
+  {
+    "text": "Continuous voice",
+    "visible": true
+  },
+  {
+    "text": "Upload a recording",
+    "visible": true
+  }
+]
+=== 8. BROWSER CONSOLE ERRORS / WARNINGS / PAGEERRORS ===
+expected_recoverable_422_http_failures=1 expected_422_console_errors=1
+unexpected_http_failures=0 unexpected_console_errors=0 console_warnings=0 page_errors=0
+  EXPECTED RECOVERABLE 422: Failed to load resource: the server responded with a status of 422 (Unprocessable Entity) | {'url': 'http://127.0.0.1:17861/connor-voice/turn', 'line': 0, 'column': 0, 'lineNumber': 0, 'columnNumber': 0}
