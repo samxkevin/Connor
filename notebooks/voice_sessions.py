@@ -7,6 +7,8 @@ utterance to Connor's existing guarded FastAPI /api/voice endpoint.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import difflib
+import re
 import threading
 import time
 import uuid
@@ -16,6 +18,33 @@ MAX_RAW_AUDIO_BYTES = 3 * 1024 * 1024
 MAX_AUDIO_SECONDS = 25
 SUPPORTED_MIME_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 SESSION_TTL_SECONDS = 60 * 60
+
+
+def _normalized_for_echo(text: str) -> str:
+    """Lowercase, punctuation-free form used for echo comparison."""
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def is_echoed_reply(last_assistant: str, transcript: str) -> bool:
+    """True when the recognized text is (nearly) CONNOR's own spoken reply.
+
+    Second line of defense behind the browser echo gate: if TTS output leaks
+    into the microphone, ASR transcribes Connor's words, and that must never be
+    committed or answered as user speech. Short, unrelated transcripts pass
+    through untouched so a legitimate question is never swallowed.
+    """
+    t = _normalized_for_echo(transcript)
+    a = _normalized_for_echo(last_assistant)
+    if len(t) < 12 or len(a) < 12:
+        return False
+    if t == a:
+        return True
+    ratio = difflib.SequenceMatcher(None, t, a).ratio()
+    if ratio >= 0.85:
+        return True
+    # A captured fragment of the reply: long enough to be reply audio, not a
+    # short phrase the user may legitimately repeat back.
+    return bool((t in a or a in t) and len(t) >= max(24, int(0.45 * len(a))))
 
 
 def _sniff_mime(raw: bytes, supplied: str) -> str:
@@ -55,6 +84,8 @@ def classify_voice_error(message: str) -> tuple[str, bool, str]:
     lower = (message or "").lower()
     if "expired" in lower and "session" in lower:
         return "session_expired", False, "Voice session expired. Start a new session."
+    if "heard my own" in lower or "own reply" in lower:
+        return "echoed_reply", True, "I may have heard my own reply. Please say that again."
     if "already processed" in lower:
         return "duplicate_turn", True, "That utterance was already processed. Listening again."
     if "too short" in lower or "incomplete audio" in lower or "empty audio" in lower:
@@ -199,6 +230,23 @@ class VoiceSessionStore:
                 raise RecoverableVoiceError(str(exc), code) from None
             if not isinstance(result, dict):
                 raise RuntimeError("Voice service returned an invalid response.")
+            if not result.get("needs_confirmation"):
+                recognized = result.get("transcript")
+                last_assistant = next(
+                    (
+                        turn.get("content", "")
+                        for turn in reversed(session.transcript)
+                        if turn.get("role") == "assistant"
+                    ),
+                    "",
+                )
+                if isinstance(recognized, str) and is_echoed_reply(last_assistant, recognized):
+                    # ASR captured Connor's own TTS output: recoverable, never
+                    # committed to the conversation, never answered.
+                    raise RecoverableVoiceError(
+                        "I heard my own reply rather than new speech. Please say that again.",
+                        "echoed_reply",
+                    )
             session.completed_turns.add(turn_id)
             session.completed_turns = set(list(session.completed_turns)[-128:])
             if not result.get("needs_confirmation"):

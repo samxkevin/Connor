@@ -295,6 +295,9 @@ class LocalLLMProvider:
                 "any new numbers, dates, or policy rules. If there is no previous reply, say so."
             ),
             "about": "Introduce yourself briefly as Connor (C.O.N.N.O.R., Conversational Operations Navigator for Needs, Onboarding and Resolution), a local HR and IT assistant that cites its sources.",
+            "smalltalk": "Reply warmly and briefly, then invite them to ask a workplace policy or IT question. Keep it to one or two sentences.",
+            "busy": "Reply that it is fine to take their time, and that you are ready whenever they have a policy or IT question. Keep it to one or two sentences.",
+            "prompt": "Invite their question warmly and mention in one sentence that you cover workplace policies with cited sources, authorized personal data, and helpdesk tickets.",
         }
         system = (
             "You are CONNOR, a friendly local HR and IT assistant for company employees. "

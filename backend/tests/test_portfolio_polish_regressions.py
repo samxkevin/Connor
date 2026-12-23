@@ -213,6 +213,72 @@ def test_recoverable_422_preserves_session_and_history_for_next_turn():
         store.process(sid, "4", raw, "audio/wav")
 
 
+def test_echoed_reply_from_own_tts_is_recoverable_and_never_committed():
+    """Connor's own spoken reply captured by the mic must not become user speech."""
+    from notebooks.voice_sessions import classify_voice_error, is_echoed_reply
+
+    answer = (
+        "Full-time employees receive 18 annual leave days per calendar year and requests "
+        "should be submitted at least five working days in advance with manager approval."
+    )
+    # Unit level: full capture, long fragment, real question, short chatter.
+    assert is_echoed_reply(answer, answer) is True
+    assert is_echoed_reply(answer, answer[:85]) is True
+    assert is_echoed_reply(answer, "How do I request annual leave?") is False
+    assert is_echoed_reply(answer, "thanks") is False
+    assert is_echoed_reply(answer, "annual leave") is False
+    assert is_echoed_reply(CONNOR_INTRO, "Hello") is False
+    code, recoverable, _friendly = classify_voice_error(
+        "I heard my own reply rather than new speech. Please say that again."
+    )
+    assert (code, recoverable) == ("echoed_reply", True)
+
+    wav = _make_wav()
+    attempt = {"n": 0}
+
+    def handler(raw, mime, turn_id, context):
+        attempt["n"] += 1
+        # First turn: the mic captured the spoken introduction itself (the reply
+        # that was playing). Second turn: a genuine user question.
+        transcript = CONNOR_INTRO if attempt["n"] == 1 else "What is the notice period for leave?"
+        return {
+            "transcript": transcript,
+            "answer": "answer-" + turn_id,
+            "route": "rag",
+            "refusal": False,
+            "citations": [],
+            "tools": [],
+            "audio_base64": base64.b64encode(wav).decode("ascii"),
+            "audio_mime_type": "audio/wav",
+        }
+
+    store = VoiceSessionStore(decoder=lambda _raw: SimpleNamespace(size=16000), turn_handler=handler)
+    sid = store.create()
+    assert store.seed_intro(sid, CONNOR_INTRO) is True
+    raw = b"RIFF" + b"0" * 300
+
+    with pytest.raises(RecoverableVoiceError) as exc:
+        store.process(sid, "1", raw, "audio/wav")
+    assert exc.value.error_code == "echoed_reply"
+    assert exc.value.recoverable is True
+    assert store.exists(sid) is True, "an echoed reply must not kill the session"
+
+    # The echoed turn is never committed: the next turn's context is still just the intro,
+    # and a genuine question flows normally.
+    seen = {}
+    real_handler = store.turn_handler
+
+    def tracking_handler(raw2, mime2, turn_id2, context2):
+        seen["context"] = list(context2)
+        return real_handler(raw2, mime2, turn_id2, context2)
+
+    store.turn_handler = tracking_handler
+    ok = store.process(sid, "2", raw, "audio/wav")
+    assert ok["transcript"] == "What is the notice period for leave?"
+    assert seen["context"] == [{"role": "assistant", "content": CONNOR_INTRO[:1000]}]
+    assert store.end(sid) is True
+
+
 def test_voice_routes_return_structured_recoverable_422_and_intro_audio():
     wav_b64 = base64.b64encode(_make_wav()).decode("ascii")
     calls = {"voice": 0}

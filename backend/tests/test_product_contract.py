@@ -13,6 +13,7 @@ REPO = Path(__file__).resolve().parents[2]
 UI_SOURCE = (REPO / "notebooks" / "connor_gradio_demo.py").read_text(encoding="utf-8")
 API_SOURCE = (REPO / "backend" / "app" / "api" / "main.py").read_text(encoding="utf-8")
 RUNTIME_SOURCE = (REPO / "notebooks" / "runtime.py").read_text(encoding="utf-8")
+VOICE_SESSIONS_SOURCE = (REPO / "notebooks" / "voice_sessions.py").read_text(encoding="utf-8")
 
 
 def test_intro_is_one_assistant_message_with_one_click_playback():
@@ -63,7 +64,7 @@ def test_activity_labels_are_plain_and_keep_raw_diagnostics():
     assert "[CONNOR voice] session create request" in UI_SOURCE
 
 
-def test_voice_visualization_states_and_half_duplex_controls():
+def test_voice_visualization_states_and_barge_in_controls():
     # Real input-vs-output states on the status chip:
     for state in ("idle", "listening", "speaking", "processing", "error"):
         assert f'data-state="{state}"' in UI_SOURCE or f"'{state}'" in UI_SOURCE, state
@@ -72,13 +73,21 @@ def test_voice_visualization_states_and_half_duplex_controls():
     assert "C.outAnalyser" in UI_SOURCE
     assert "C.outAnalyser.connect(C.outCtx.destination)" in UI_SOURCE
     assert "C.audio.__connorSource" in UI_SOURCE
-    # Half-duplex: mic gated during playback, resumes after:
+    # Barge-in: mic stays live during playback and pending turns; only sustained
+    # non-echo speech interrupts (setMicEnabled(false) still gates the intro
+    # fetch and the low-confidence confirmation row):
     assert "function setMicEnabled" in UI_SOURCE
     assert "setMicEnabled(false)" in UI_SOURCE
     assert "resumeListening" in UI_SOURCE
-    assert "Half-duplex" in UI_SOURCE
-    # The old echo-capturing voice-barge path is gone:
-    assert "Interrupted · listening" not in UI_SOURCE
+    assert "speak to interrupt" in UI_SOURCE
+    assert "barge-in" in UI_SOURCE
+    assert "bargeSpeechMs" in UI_SOURCE
+    assert "processBargeMs" in UI_SOURCE
+    assert "Interrupted · listening" in UI_SOURCE
+    # Echo protections: browser envelope gate plus the server-side transcript
+    # check; the old hint copy stays gone (it advertised the echo-capturing path):
+    assert "looksLikeEcho" in UI_SOURCE
+    assert "is_echoed_reply" in VOICE_SESSIONS_SOURCE
     assert "Speak while CONNOR is talking to interrupt" not in UI_SOURCE
     # Stop and one-click replay controls exist:
     assert 'id="connor-voice-stop"' in UI_SOURCE
@@ -143,7 +152,7 @@ def test_introduction_and_help_render_in_the_built_ui():
         # Voice panel controls present in the raw HTML:
         panel = ConnorGradioUI._voice_panel_html()
         for marker in ("connor-voice-stop", "connor-replay", 'data-state="idle"',
-                       "States: Idle", "half-duplex"):
+                       "States: Idle", "barge-in"):
             assert marker in panel, marker
         assert HELP_TEXT.startswith("**How CONNOR works**")
     finally:

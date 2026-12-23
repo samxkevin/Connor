@@ -62,10 +62,12 @@ HELP_TEXT = (
     "*Guardrail refusal* means a safeguard withheld the answer, and *response approved* means the "
     "answer passed grounding and authorization checks. The raw values stay visible for diagnostics.\n"
     "- **Voice states**: *Idle* (ready), *Listening* (your microphone is live), *Processing* (CONNOR is "
-    "thinking), *Speaking* (Connor is replying, microphone paused), *Error* (a recoverable notice or "
-    "actionable error). The microphone pauses while Connor speaks and resumes automatically "
-    "(half-duplex). If a recording cannot be understood, CONNOR keeps your session open and resumes "
-    "listening automatically. Use **Stop playback** to interrupt a reply without ending the session."
+    "thinking), *Speaking* (Connor is replying), *Error* (a recoverable notice or "
+    "actionable error). While Connor speaks you can talk over the reply to interrupt it (barge-in): "
+    "playback stops and your new question is processed right away. An echo gate keeps Connor's own "
+    "voice from being taken as your words. If a recording cannot be understood, CONNOR keeps your "
+    "session open and resumes listening automatically. Use **Stop playback** to stop a reply without "
+    "ending the session."
 )
 
 # Friendly activity labels (raw technical value preserved in parentheses).
@@ -75,6 +77,7 @@ ACTIVITY_LABELS = {
     "rag": "Policy search (rag)",
     "ticket": "Helpdesk ticket action (ticket)",
     "conversational": "Direct conversation reply (conversational)",
+    "concern": "Workplace concern guidance (concern)",
     "validation": "Input validation (validation)",
     "safety": "Safety safeguard (safety)",
     "scope": "Topic scope (scope)",
@@ -191,6 +194,60 @@ html[data-connor-theme="dark"] {
   --input-placeholder-color: var(--muted);
   --button-secondary-background-fill: var(--surface-2);
   --button-secondary-background-fill-hover: #1e2421;
+  --button-secondary-border-color: var(--line);
+  --button-secondary-text-color: var(--ink);
+  --chatbot-body-text-color: var(--ink);
+  --chatbot-code-background-color: var(--surface-2);
+}
+/* Third theme: Metallic. Absolute-black canvas, graphite and gunmetal
+   surfaces, chrome-silver accents and white/grey ink. Dark-leaning, so the
+   Gradio dark class stays engaged (see applyTheme in APP_JS). */
+html[data-connor-theme="metallic"] {
+  color-scheme: dark;
+  --bg:#000000;
+  --surface: rgba(27, 29, 32, 0.96);
+  --surface-solid: #1b1d20;
+  --surface-2: #24272b;
+  --ink: #f4f5f7;
+  --muted: #a9aeb6;
+  --line: #3b4047;
+  --accent: #c9ced6;
+  --accent-soft: rgba(201, 206, 214, 0.13);
+  --accent-2: #8f96a1;
+  --accent-2-soft: rgba(143, 150, 161, 0.14);
+  --user: #23262a;
+  --shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+  --danger: #e08b8b;
+  --danger-soft: rgba(224, 139, 139, 0.12);
+  --good: #8fc7ad;
+  --speak: #dfe3e8;
+  --notice: #d8bd7a;
+  --notice-soft: rgba(216, 189, 122, 0.11);
+  --btn-ink: #0b0c0e;
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --button-primary-background-fill: var(--accent);
+  --button-primary-background-fill-hover: #e3e7ec;
+  --button-primary-border-color: var(--accent);
+  --button-primary-text-color: var(--btn-ink);
+  --body-background-fill: var(--bg);
+  --background-fill-primary: var(--surface-solid);
+  --background-fill-secondary: var(--surface-2);
+  --block-background-fill: var(--surface-solid);
+  --block-label-background-fill: var(--surface-2);
+  --block-label-text-color: var(--muted);
+  --block-title-text-color: var(--muted);
+  --block-border-color: var(--line);
+  --body-text-color: var(--ink);
+  --body-text-color-subdued: var(--muted);
+  --border-color-primary: var(--line);
+  --border-color-accent: var(--accent);
+  --panel-background-fill: var(--surface);
+  --input-background-fill: var(--surface-solid);
+  --input-border-color: var(--line);
+  --input-placeholder-color: var(--muted);
+  --button-secondary-background-fill: var(--surface-2);
+  --button-secondary-background-fill-hover: #2e3237;
   --button-secondary-border-color: var(--line);
   --button-secondary-text-color: var(--ink);
   --chatbot-body-text-color: var(--ink);
@@ -541,6 +598,18 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   padding: 14px 18px !important;
   font: 400 15px/1.7 'Roboto Serif', Georgia, serif !important;
   max-width: min(86%, 720px) !important;
+}
+/* User bubbles live in a right-aligned, shrink-wrapped row. The percentage
+   max-width above resolves against that same shrink-wrapped box, so a short
+   first message collapses to padding-only width (content box ~3px) and the
+   chatbot's word-break then splits it letter by letter ("Hi" -> "H" over "i").
+   Size the bubble to its content with an absolute cap instead: short messages
+   hug their text on one line, long messages still wrap at 720px. Must follow
+   the rule above so it wins the cascade at equal specificity. */
+.connor-chatbot [data-testid="user"],
+.connor-chatbot .message.user {
+  width: max-content !important;
+  max-width: 720px !important;
 }
 .connor-chatbot .message p,
 .connor-chatbot .message li,
@@ -1068,22 +1137,28 @@ APP_JS = r"""() => {
     document.head.appendChild(lk);
   }
 
+  const THEME_ORDER = ['light', 'dark', 'metallic'];
   function syncThemeButton() {
     const b = byId('connor-theme-toggle');
     if (!b) return;
-    const dark = root.dataset.connorTheme === 'dark';
+    const mode = root.dataset.connorTheme;
+    // The toggle keeps its existing look: metallic reuses the dark glyph.
+    const dark = mode === 'dark' || mode === 'metallic';
     const text = dark ? '◐' : '◑';
-    const title = dark ? 'Switch to light appearance' : 'Switch to dark appearance';
+    // Tooltip names the next state in the light -> dark -> metallic -> light cycle.
+    const next = mode === 'light' ? 'dark' : (mode === 'dark' ? 'metallic' : 'light');
+    const title = 'Switch to ' + next + ' appearance';
     if (b.textContent !== text) b.textContent = text;
     if (b.title !== title) { b.title = title; b.setAttribute('aria-label', title); }
   }
   const applyTheme = (v) => {
-    const mode = v === 'light' ? 'light' : 'dark';
+    const mode = THEME_ORDER.indexOf(v) >= 0 ? v : 'dark';
     const prev = root.dataset.connorTheme;
     root.dataset.connorTheme = mode;
-    // Keep Gradio's own dark class aligned so every built-in widget matches our theme.
+    // Keep Gradio's own dark class aligned so every built-in widget matches our
+    // theme; Metallic is dark-leaning (absolute black canvas), so it engages it too.
     if (document.body) {
-      document.body.classList.toggle('dark', mode === 'dark');
+      document.body.classList.toggle('dark', mode !== 'light');
     }
     try { localStorage.setItem(key, mode); } catch (e) {}
     syncThemeButton();
@@ -1170,7 +1245,7 @@ APP_JS = r"""() => {
       }
       out[i * 2] = x; out[i * 2 + 1] = y;
     }
-    const dark = root.dataset.connorTheme === 'dark';
+    const dark = root.dataset.connorTheme !== 'light';
     const cand = C.gridCand, maxD2 = step * step * 1.65;
     ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.globalAlpha = dark ? 0.11 : 0.08;
     ctx.beginPath();
@@ -1222,6 +1297,7 @@ APP_JS = r"""() => {
     rag: 'Policy search (rag)',
     ticket: 'Helpdesk ticket action (ticket)',
     conversational: 'Direct conversation reply (conversational)',
+    concern: 'Workplace concern guidance (concern)',
     validation: 'Input validation (validation)',
     safety: 'Safety safeguard (safety)',
     scope: 'Topic scope (scope)',
@@ -1356,6 +1432,14 @@ APP_JS = r"""() => {
     minCompressedBytes: 700,
     minWavBytes: 256,
     errorDebounceMs: 2500,
+    /* Barge-in: sustained non-echo speech interrupts a playing reply or a
+       pending turn; the echo-tail window right after playback is stricter
+       because speaker output decays in the room for a few hundred ms. */
+    bargeSpeechMs: 300,
+    bargeTailMs: 500,
+    echoTailMs: 350,
+    processBargeMs: 450,
+    echoCorrMin: 0.7,
   };
 
   function status(text, state) {
@@ -1410,11 +1494,38 @@ APP_JS = r"""() => {
     }
     return Math.sqrt(sum / buf.length);
   }
-  /* Half-duplex gate: disable microphone tracks while CONNOR speaks or processes
-     so speaker output is never captured as user speech. */
+  /* Microphone gate. The mic stays live while CONNOR speaks or processes so
+     barge-in can interrupt; it is only muted around session start (intro
+     fetch) and the low-confidence confirmation row. Echo suppression is handled
+     by the vadTick echo gate plus the server-side transcript check. */
   function setMicEnabled(on) {
     C.micOn = on !== false;
     if (C.stream) C.stream.getTracks().forEach((t) => { t.enabled = C.micOn; });
+  }
+  /* Barge-in echo gate: keep short envelopes of microphone energy and of the
+     reply's own output energy. If they rise and fall together the microphone is
+     hearing Connor's TTS (echo), not the user, so barge-in stays suppressed. */
+  function pushEnv(ring, value) {
+    if (!ring) return;
+    ring.push(value);
+    if (ring.length > 12) ring.shift();
+  }
+  function envCorrelation(a, b) {
+    const n = Math.min(a.length, b.length);
+    if (n < 6) return 0;
+    const x = a.slice(-n), y = b.slice(-n);
+    let sx = 0, sy = 0;
+    for (let i = 0; i < n; i++) { sx += x[i]; sy += y[i]; }
+    const mx = sx / n, my = sy / n;
+    let num = 0, dx = 0, dy = 0;
+    for (let i = 0; i < n; i++) { const px = x[i] - mx, py = y[i] - my; num += px * py; dx += px * px; dy += py * py; }
+    if (dx <= 1e-8 || dy <= 1e-8) return 0;
+    return num / Math.sqrt(dx * dy);
+  }
+  function looksLikeEcho() {
+    if (!C.micEnv || !C.outEnv || C.micEnv.length < 6 || !C.outEnv.length) return false;
+    if (Math.max.apply(null, C.outEnv) < 0.01) return false;
+    return envCorrelation(C.micEnv, C.outEnv) >= VAD_CFG.echoCorrMin;
   }
   function resumeListening(delayMs) {
     clearRecoveryTimer();
@@ -1483,6 +1594,7 @@ APP_JS = r"""() => {
   function stopPlayback(fromEnd) {
     let had = false;
     C.playbackToken = (C.playbackToken || 0) + 1;
+    C.playEndedAt = performance.now();
     if (C.audio) {
       if (!C.audio.paused || C.audio.src) had = true;
       try {
@@ -1549,8 +1661,13 @@ APP_JS = r"""() => {
     a.onplay = () => {
       if (myToken !== C.playbackToken) return;
       ensureOutCtx();
-      setMicEnabled(false);
-      status('Connor is speaking · mic paused', 'speaking');
+      // Barge-in: the mic stays live during playback; vadTick only treats
+      // sustained, non-echo speech as an interruption.
+      setMicEnabled(true);
+      C.playEndedAt = 0;
+      C.micEnv = [];
+      C.outEnv = [];
+      status('Connor is speaking · speak to interrupt', 'speaking');
     };
     a.onended = done;
     a.onerror = () => {
@@ -1779,7 +1896,8 @@ APP_JS = r"""() => {
     if (!C.active || C.ending || C.processing || C.openingInFlight) return;
     C.processing = true;
     C.turnCooldownUntil = performance.now() + VAD_CFG.turnCooldownMs;
-    setMicEnabled(false); // Prevent self-capture while processing.
+    // The mic stays live while the turn is pending: vadTick treats sustained
+    // speech as a barge-in and aborts this request so the new input wins.
     const id = String(++C.turn);
     status('Processing your request...', 'processing');
     const ctl = new AbortController();
@@ -1911,12 +2029,63 @@ APP_JS = r"""() => {
     // Always sample microphone RMS independently of rendering state.
     const r = rmsFromAnalyser(C.analyser);
     C.rms = r;
-    if (C.openingInFlight || !C.openingDone || C.processing || C.awaitingConfirm || C.micOn === false || isAudioPlaying()) {
+    const now = performance.now();
+    const playing = isAudioPlaying();
+    if ((C.openingInFlight || !C.openingDone || C.awaitingConfirm || C.micOn === false) && !playing) {
       C.speechSince = 0;
       C.silenceSince = 0;
       return;
     }
-    const now = performance.now();
+    // Keep mic/output energy envelopes aligned for the echo gate while the
+    // reply plays, plus a short tail while room echo decays after playback.
+    if (playing) {
+      pushEnv(C.micEnv, r);
+      pushEnv(C.outEnv, C.outAnalyser ? rmsFromAnalyser(C.outAnalyser) : 0);
+      C.playEndedAt = 0;
+    } else if (C.playEndedAt && (now - C.playEndedAt) < VAD_CFG.echoTailMs) {
+      pushEnv(C.micEnv, r);
+      pushEnv(C.outEnv, 0);
+    } else if (C.micEnv && C.micEnv.length) {
+      C.micEnv.length = 0;
+      C.outEnv.length = 0;
+    }
+    if (C.processing) {
+      // Barge-in while a turn is pending: sustained speech aborts the in-flight
+      // request so the new input is processed immediately; a late reply from
+      // the aborted request is discarded client-side.
+      if (r > C.startThreshold) {
+        if (!C.speechSince) C.speechSince = now;
+        if (now - C.speechSince >= VAD_CFG.processBargeMs) {
+          C.speechSince = 0;
+          C.silenceSince = 0;
+          if (C.request) { try { C.request.abort(); } catch (e) {} }
+          appendRecoverableNotice('Stopped the pending reply to listen to you.', 'notice');
+          status('Interrupted · listening', 'listening');
+        }
+      } else {
+        C.speechSince = 0;
+      }
+      return;
+    }
+    if (playing) {
+      // Barge-in during playback: only sustained, non-echo speech interrupts,
+      // so Connor's own TTS leaking into the mic never stops the reply.
+      const tail = Boolean(C.playEndedAt) && (now - C.playEndedAt) < VAD_CFG.echoTailMs;
+      const need = tail ? VAD_CFG.bargeTailMs : VAD_CFG.bargeSpeechMs;
+      if (r > C.startThreshold && !looksLikeEcho()) {
+        if (!C.speechSince) C.speechSince = now;
+        if (now - C.speechSince >= need) {
+          C.speechSince = 0;
+          C.silenceSince = 0;
+          stopPlayback(false);
+          appendRecoverableNotice('Stopped Connor\u2019s reply to listen to you.', 'notice');
+          status('Interrupted · listening', 'listening');
+        }
+      } else {
+        C.speechSince = 0;
+      }
+      return;
+    }
     if (!C.recorder) {
       if (now < (C.turnCooldownUntil || 0)) return;
       if (r > C.startThreshold) {
@@ -2029,6 +2198,9 @@ APP_JS = r"""() => {
       C.lastErrorAt = 0;
       C.replayB64 = '';
       C.turnCooldownUntil = 0;
+      C.playEndedAt = 0;
+      C.micEnv = [];
+      C.outEnv = [];
       // Show initial introduction exactly once immediately on start, while mic stays muted.
       setMicEnabled(false);
       if (C.pendingIntroText) {
@@ -2111,7 +2283,10 @@ APP_JS = r"""() => {
     const b = byId('connor-theme-toggle');
     if (b && !b.dataset.bound) {
       b.dataset.bound = '1';
-      b.addEventListener('click', () => applyTheme(root.dataset.connorTheme === 'dark' ? 'light' : 'dark'));
+      b.addEventListener('click', () => {
+        const cur = root.dataset.connorTheme;
+        applyTheme(cur === 'light' ? 'dark' : (cur === 'dark' ? 'metallic' : 'light'));
+      });
     }
   }
   bindTheme();
@@ -2349,7 +2524,9 @@ class ConnorGradioUI:
             '<div class="connor-voice-label">Hands-free conversation</div>'
             '<div class="connor-caution">Press Start voice session to hear Connor introduce himself, then speak naturally. '
             'Audio stays on the local speech path; recognized text goes through CONNOR\'s guarded policy and tool flow. '
-            'The microphone pauses while Connor speaks and resumes automatically (half-duplex), so replies are never picked up as questions.</div>'
+            'While Connor speaks, keep talking to interrupt the reply (barge-in): playback stops and your new question '
+            'is processed immediately. An echo gate plus a server-side check keep Connor\'s own voice from being taken '
+            'as your words.</div>'
             '</div>'
             '<div id="connor-voice-status" class="connor-voice-status" data-state="idle" role="status" aria-live="polite">Idle · start when you are</div>'
             '</div>'
@@ -2364,7 +2541,8 @@ class ConnorGradioUI:
             '<div id="connor-voice-log" class="connor-voice-log" aria-live="polite"></div>'
             '<div class="connor-caution">Allow microphone access when prompted. Pause naturally at the end of each sentence; '
             'CONNOR responds and then listens again automatically. If a recording cannot be understood, your session stays open '
-            'and listening resumes. To interrupt a reply early, press Stop playback. Use End session to close the conversation and release your microphone.</div>'
+            'and listening resumes. To interrupt a reply, simply speak over it or press Stop playback. '
+            'Use End session to close the conversation and release your microphone.</div>'
             '</div></div></section>'
         )
 

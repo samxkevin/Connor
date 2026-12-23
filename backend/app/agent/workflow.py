@@ -8,6 +8,7 @@ from langgraph.graph import StateGraph, START, END
 from app.guardrails.policy import (
     normalize, injection_detected, in_scope, redact_pii, requested_employee_ids,
 )
+from app.agent.escalation import DISPATCH, match_workplace_concern
 from app.rag.service import retrieve
 from app.config import settings
 
@@ -95,7 +96,9 @@ _ACK_RE = re.compile(
     r"^(?:thanks+(?:\s+(?:a\s+lot|so\s+much|very\s+much))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|"
     r"thx|ty|ok(?:ay)?|cool|great|got\s+it|appreciate\s+(?:it|that)|"
     r"makes\s+sense|perfect|nice|good|sounds\s+good|understood|you(?:'re|\s+are)\s+welcome|"
-    r"no\s+problem|nice\s+to\s+meet\s+you)[\s!.?,]*$",
+    r"no\s+problem|nice\s+to\s+meet\s+you|"
+    r"thanks[,.]?\sthat\s(?:helps|helped|works|worked)|that(?:'s|\sis)\s(?:helpful|useful|great|good)|"
+    r"good\sto\sknow|appreciated|many\sthanks)[\s!.?,]*$",
     re.IGNORECASE,
 )
 _BYE_RE = re.compile(
@@ -147,8 +150,51 @@ _CLARIFY_RE = re.compile(
 _WELLBEING_RE = re.compile(
     r"^(?:how(?:'s|\s+is|\s+are)\s+(?:it\s+going|things|you(?:\s+doing)?|are\s+you)|"
     r"how\s+do\s+you\s+do|what(?:'s|is)\s+going\s+on|"
-    r"i(?:'m|\s+am)\s+(?:good|fine|okay|ok|great|doing\s+well)|you(?:'re|\s+are)\s+(?:ok|good|well))[\s!.?,]*$",
+    r"i(?:'m|\s+am)\s+(?:good|fine|okay|ok|great|doing\s+well)(?:,\s*(?:thanks|thank\s+you|ta))?|you(?:'re|\s+are)\s+(?:ok|good|well))[\s!.?,]*$",
     re.IGNORECASE,
+)
+# Ordinary conversational statements that are not greetings: reactions, small
+# talk, "just looking around", and openings for a question. All full-string
+# matches, so a glued policy request still follows the guarded RAG path.
+_SMALLTALK_RE = re.compile(
+    r"^(?:lo+l+|lmao|hehe|haha+|wow+|whoa+h*|hmm+|hm+|meh|yay+|nice\s+one|impressive|"
+    r"awesome|interesting(?:\s+indeed)?|great\s+stuff|good\s+stuff|love\s+it|"
+    r"right(?:\s+then)?|sure(?:\s+thing)?|yeah(?:\s+right)?|yep|nope|ah+|oh+(?:\s+well)?|"
+    r"cheers|ta|noted|fair\s+enough|makes\s+total\s+sense|good\s+to\s+hear)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_BUSY_RE = re.compile(
+    r"^(?:(?:i'?m|i\s+am)?\s*(?:just\s+)?"
+    r"(?:looking(?:\s+around)?|browsing|checking(?:\s+this\s+out)?|exploring|"
+    r"seeing\s+what\s+you\s+can\s+do|here\s+(?:to\s+)?(?:look|check|browse))|"
+    r"(?:nothing|not\s+much)(?:\s+in\s+particular)?|"
+    r"still\s+(?:looking|deciding|thinking|browsing)|"
+    r"(?:no|not\s+yet\s+a|don't\s+have\s+a\s+yet)\s*(?:specific\s+)?question(?:\s+yet)?|"
+    r"curious(?:\s+to\s+see)?(?:\s+what\s+you\s+can\s+do)?|"
+    r"kicking\s+the\s+tires|checking\s+(?:you|this)\s+out)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+_PROMPT_RE = re.compile(
+    r"^(?:(?:i\s+have|i've\s+got|got|quick|a\s+quick|one\s+more|another)\s+"
+    r"(?:a\s+|the\s+|quick\s+|couple\s+of\s+|few\s+)?"
+    r"(?:question|questions|query|thing\s+to\s+ask)|"
+    r"(?:can|may)\s+i\s+ask(?:\s+you)?(?:\s+a|\s+one|\s+something)?|"
+    r"let\s+me\s+ask(?:\s+you)?(?:\s+a|\s+one|\s+something)?|"
+    r"question(?:\s+for\s+you)?)[\s!.?,]*$",
+    re.IGNORECASE,
+)
+
+# Honest, capability-bound guidance for personal workplace concerns. Never
+# invents HR procedures or escalation steps and never claims that a complaint
+# or escalation was submitted — this build has no submission channel.
+_CONCERN_REPLY = (
+    "I'm sorry you're dealing with this. I'm Connor, a local workplace assistant: I can search "
+    "the official policy documents and cite them, check your authorized employee data, and open "
+    "a real helpdesk ticket for IT or service problems. I do not have a channel in this workspace "
+    "for submitting HR complaints or escalations, so I won't tell you that something was filed "
+    "when it wasn't. For a personal workplace concern, please contact your HR team through your "
+    "company's official channel. If part of this is an IT or service issue, say "
+    "'create a ticket for ...' and I'll open one and give you the ticket ID."
 )
 
 
@@ -161,6 +207,9 @@ def _match_social_core(q: str) -> str | None:
         ("wellbeing", _WELLBEING_RE),
         ("clarify", _CLARIFY_RE),
         ("about", _ABOUT_RE),
+        ("smalltalk", _SMALLTALK_RE),
+        ("busy", _BUSY_RE),
+        ("prompt", _PROMPT_RE),
     ):
         if pattern.fullmatch(q):
             return kind
@@ -402,8 +451,10 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
 
     def scope(state: State):
         # Pure conversational turns are not topic-gated: they pass through to
-        # the conversational node (never to RAG retrieval or MCP tools).
-        if match_conversational(state["question"]):
+        # the conversational node (never to RAG retrieval or MCP tools). The
+        # same applies to first-person workplace concerns, which are handled by
+        # the honest concern node instead of a generic scope refusal.
+        if match_conversational(state["question"]) or match_workplace_concern(state["question"]):
             return {}
         if not in_scope(state["question"]) and not in_scope(contextual_query(state)):
             return {"answer": "I can help with workplace HR and IT topics. Please ask an HR or IT-related question.", "refusal": True, "route": "scope"}
@@ -440,6 +491,10 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         ))
         if personal_asset:
             return {"intent": "assets"}
+        # Personal workplace concerns escalate to the dedicated concern handler
+        # (honest guidance; no invented procedures, no claimed submissions).
+        if match_workplace_concern(state["question"]):
+            return {"intent": "support"}
         # Social turns reach classify only after passing scope; answer them
         # directly instead of running retrieval or the guarded pipeline.
         if match_conversational(state["question"]):
@@ -581,6 +636,22 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
                 )
             elif kind == "clarify":
                 answer = _build_clarification_reply(state.get("context") or [])
+            elif kind == "smalltalk":
+                answer = (
+                    "Glad you're here. Whenever you're ready, ask me a workplace policy or IT "
+                    "question and I'll answer from the official documents with cited sources."
+                )
+            elif kind == "busy":
+                answer = (
+                    "No problem, take your time. When you have a question about leave, workplace "
+                    "policy, your balance, or IT equipment, just type or say it."
+                )
+            elif kind == "prompt":
+                answer = (
+                    "Of course. What would you like to know? I can explain workplace policies with "
+                    "cited sources, check your authorized leave balance or IT assets, or open a "
+                    "helpdesk ticket."
+                )
             else:
                 answer = _CONVERSATIONAL_ABOUT
         _generation_path.set("conversational")
@@ -591,6 +662,25 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
             "citations": [],
             "tools": [],
             "generation_detail": detail,
+        }
+
+    def concern(state: State):
+        """Honest, capability-bound guidance for a personal workplace concern.
+
+        Deterministic on purpose: the reply must never invent HR procedures or
+        escalation steps, and must never claim that a complaint was submitted.
+        It only offers capabilities this build actually has (policy search with
+        citations, authorized employee data, real helpdesk tickets).
+        """
+        _generation_path.set("concern")
+        _generation_detail.set("deterministic")
+        return {
+            "answer": _CONCERN_REPLY,
+            "refusal": False,
+            "route": "concern",
+            "citations": [],
+            "tools": [],
+            "generation_detail": "deterministic",
         }
 
     def final_output(state: State):
@@ -605,6 +695,8 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
                 path = "mcp"
             elif route == "conversational":
                 path = "conversational"
+            elif route == "concern":
+                path = "concern"
             elif route == "rag" and refusal:
                 path = "retrieval"
             elif route == "rag":
@@ -624,15 +716,17 @@ def build_graph(retriever: Callable = retrieve, model: Callable = _llm_answer, m
         "validate": validate, "injection": injection, "scope": scope, "classify": classify,
         "retrieve_policy": retrieve_policy, "compose_policy": compose_policy,
         "leave": leave, "assets": assets, "ticket": ticket,
-        "conversational": conversational, "output": final_output,
+        "conversational": conversational, "concern": concern, "output": final_output,
     }
     for name, node in nodes.items(): graph.add_node(name, node)
     graph.add_edge(START, "validate")
     graph.add_conditional_edges("validate", lambda s: "output" if s.get("refusal") else "injection", {"output":"output", "injection":"injection"})
     graph.add_conditional_edges("injection", lambda s: "output" if s.get("refusal") else "scope", {"output":"output", "scope":"scope"})
     graph.add_conditional_edges("scope", lambda s: "output" if s.get("refusal") else "classify", {"output":"output", "classify":"classify"})
-    graph.add_conditional_edges("classify", lambda s: s["intent"], {"policy":"retrieve_policy", "leave":"leave", "assets":"assets", "ticket":"ticket", "conversational":"conversational"})
+    # Intent dispatch goes through the escalation layer's single table, so a new
+    # handler is one DISPATCH entry (see app.agent.escalation).
+    graph.add_conditional_edges("classify", lambda s: s["intent"], DISPATCH)
     graph.add_conditional_edges("retrieve_policy", lambda s: "output" if s.get("refusal") else "compose_policy", {"output":"output", "compose_policy":"compose_policy"})
-    for name in ("compose_policy", "leave", "assets", "ticket", "conversational"): graph.add_edge(name, "output")
+    for name in ("compose_policy", "leave", "assets", "ticket", "conversational", "concern"): graph.add_edge(name, "output")
     graph.add_edge("output", END)
     return graph.compile()
