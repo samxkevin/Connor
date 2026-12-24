@@ -1,4 +1,4 @@
-# CONNOR
+# C.O.N.N.O.R.
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding and **R**esolution
 
