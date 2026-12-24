@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     embedding_model_revision: str | None = None
     embedding_device: str = "auto"
     # Minimum cosine score for a retrieved chunk to count as evidence. The
-    # 0.42 is validated with the pinned BGE-small-en-v1.5 weights. Sandboxes
+    # The 0.42 threshold is validated with pinned BGE-small-en-v1.5 weights. Sandboxes
     # running the deterministic token-hash test emulation may calibrate this
     # lower via RETRIEVAL_MIN_SCORE because that geometry scores relevant
     # short queries lower. Downstream grounding and refusal guards are unchanged.
