@@ -4,7 +4,7 @@ services:
   - type: web
     name: connor-api
     runtime: docker
-    plan: standard # 1 CPU / 2 GB RAM: local sentence-transformers inference
+    plan: standard # 1 CPU / 2 GB RAM: local BGE-small embedding inference
     region: oregon
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
@@ -35,7 +35,7 @@ services:
       - key: OPENAI_MODEL
         value: gpt-4o-mini
       - key: EMBEDDING_MODEL
-        value: sentence-transformers/all-MiniLM-L6-v2
+        value: BAAI/bge-small-en-v1.5
       - key: DEMO_ACCESS_TOKEN
         sync: false
       - key: ANTHROPIC_API_KEY
