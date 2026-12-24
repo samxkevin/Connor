@@ -2,15 +2,15 @@
 
 **C**onversational **O**perations **N**avigator for **N**eeds, **O**nboarding and **R**esolution
 
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-4B5563)](backend/pyproject.toml)
-[![LangGraph 1.3.5](https://img.shields.io/badge/LangGraph-1.3.5-0F766E)](backend/pyproject.toml)
-[![FastAPI 0.163.2](https://img.shields.io/badge/FastAPI-0.163.2-374151)](backend/pyproject.toml)
-[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-1F2937)](docker-compose.yml)
-[![pgvector 0.6.2](https://img.shields.io/badge/pgvector-0.6.2-4B5563)](docker-compose.yml)
-[![MCP 1.30.0](https://img.shields.io/badge/MCP-1.30.0-0F766E)](backend/app/mcp/)
-[![Gradio 5.50.0](https://img.shields.io/badge/Gradio-5.50.0-374151)](notebooks/connor_gradio_demo.py)
-[![Connor CI](https://github.com/samxkevin/Connor/actions/workflows/ci.yml/badge.svg?branch=antigravity/connor-portfolio)](https://github.com/samxkevin/Connor/actions/workflows/ci.yml)
-[![License: Not specified](https://img.shields.io/badge/License-Not%20specified-6B7280)](#license-status)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](backend/pyproject.toml)
+[![LangGraph 1.3.5](https://img.shields.io/badge/LangGraph-1.3.5-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](backend/pyproject.toml)
+[![FastAPI 0.163.2](https://img.shields.io/badge/FastAPI-0.163.2-009688?style=for-the-badge&logo=fastapi&logoColor=white)](backend/pyproject.toml)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](docker-compose.yml)
+[![pgvector 0.6.2](https://img.shields.io/badge/pgvector-0.6.2-336791?style=for-the-badge)](docker-compose.yml)
+[![MCP 1.30.0](https://img.shields.io/badge/MCP-1.30.0-6B7280?style=for-the-badge)](backend/app/mcp/)
+[![Gradio 5.50.0](https://img.shields.io/badge/Gradio-5.50.0-F97316?style=for-the-badge&logo=gradio&logoColor=white)](notebooks/connor_gradio_demo.py)
+[![CI](https://img.shields.io/github/actions/workflow/status/samxkevin/Connor/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/samxkevin/Connor/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2DA44E?style=for-the-badge)](LICENSE)
 
 ![CONNOR hero emblem: a metallic hexagonal core connected to policy, database, security, tool and voice nodes beside a conversation bubble](docs/assets/connor-hero.svg)
 
@@ -263,8 +263,10 @@ A first-person concern also routes to the dedicated concern handler instead of a
 - The instruction model (when loaded) is a small local model; complex paraphrases may fall back to refusal, and conversation context is bounded to the last six turns for privacy and prompt size.
 - Grounding is lexical coverage rather than entailment, so cleverly worded unsupported claims can still be refused conservatively; an NLI-based check would improve precision.
 - Future work: a small local intent model behind the deterministic guardrails, per-sentence citation mapping in the UI, hermetic integration fixtures, an expanded MCP tool allowlist behind the same identity boundary, and published hardware benchmarks.
-- The repository has no LICENSE file yet (see below).
+- The project is released under the MIT License. See [LICENSE](LICENSE) for the terms.
 
-## License status
+## License
 
-**License: Not specified.** This repository currently contains no LICENSE file, so no open-source license grants apply by default. No MIT, Apache, or other license has been added without the owner's approval. If you intend to reuse or distribute this work, contact the repository owner first.
+CONNOR is released under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Samarth Anumula
