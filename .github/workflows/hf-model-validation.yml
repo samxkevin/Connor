@@ -70,11 +70,11 @@ jobs:
           cache: pip
           cache-dependency-path: backend/pyproject.toml
 
-      - name: Cache pinned Hugging Face model snapshot
+      - name: Cache Hugging Face embedding snapshots
         uses: actions/cache@v4
         with:
           path: /tmp/hf-home/hub
-          key: hf-${{ runner.os }}-all-minilm-l6-v2-1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+          key: hf-${{ runner.os }}-connor-embedding-candidates-v1
 
       - name: Install CPU-only PyTorch
         run: >-
@@ -89,7 +89,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[test,rag]"
 
-      - name: Download real MiniLM weights and validate end-to-end retrieval
+      - name: Compare real Hugging Face encoders through pgvector
         working-directory: backend
         run: |
           python -m pytest -s -q -m integration \
