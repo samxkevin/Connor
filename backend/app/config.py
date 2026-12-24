@@ -1,6 +1,10 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_EMBEDDING_MODEL_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -34,7 +38,6 @@ class Settings(BaseSettings):
     # the voice pack voices/am_michael.bin ships in that same package).
     tts_voice: str = "am_michael"
     voice_max_seconds: int = 120
-
 
     @property
     def resolved_embedding_model_revision(self) -> str:
