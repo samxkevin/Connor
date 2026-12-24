@@ -12,6 +12,16 @@ on:
       - "backend/pyproject.toml"
       - "backend/tests/integration/test_real_minilm_pgvector.py"
       - "data/policies/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/hf-model-validation.yml"
+      - "backend/app/config.py"
+      - "backend/app/rag/**"
+      - "backend/pyproject.toml"
+      - "backend/tests/integration/test_real_minilm_pgvector.py"
+      - "data/policies/**"
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
