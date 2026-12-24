@@ -1,0 +1,87 @@
+name: HF Model Validation
+
+on:
+  push:
+    branches:
+      - main
+      - feature/huggingface-model-validation
+    paths:
+      - ".github/workflows/hf-model-validation.yml"
+      - "backend/app/config.py"
+      - "backend/app/rag/**"
+      - "backend/pyproject.toml"
+      - "backend/tests/integration/test_real_minilm_pgvector.py"
+      - "data/policies/**"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-model-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-minilm-pgvector:
+    name: Real MiniLM weights + pgvector retrieval
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: connor
+          POSTGRES_USER: connor
+          POSTGRES_PASSWORD: connor_hf_validation
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U connor -d connor"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://connor:connor_hf_validation@localhost:5432/connor
+      EMBEDDING_DEVICE: cpu
+      RUN_HF_MODEL_VALIDATION: "1"
+      HF_HOME: ${{ runner.temp }}/hf-home
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TOKENIZERS_PARALLELISM: "false"
+
+    steps:
+      - name: Check out CONNOR
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Cache pinned Hugging Face model snapshot
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hf-home/hub
+          key: hf-${{ runner.os }}-all-minilm-l6-v2-1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+
+      - name: Install CPU-only PyTorch
+        run: >-
+          python -m pip install
+          --index-url https://download.pytorch.org/whl/cpu
+          --extra-index-url https://pypi.org/simple
+          "torch>=2.4,<3"
+
+      - name: Install CONNOR test and RAG dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test,rag]"
+
+      - name: Download real MiniLM weights and validate end-to-end retrieval
+        working-directory: backend
+        run: |
+          python -m pytest -s -q -m integration \
+            tests/integration/test_real_minilm_pgvector.py
