@@ -1,8 +1,8 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
-DEFAULT_EMBEDDING_MODEL_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+DEFAULT_EMBEDDING_MODEL_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 
 
 class Settings(BaseSettings):
@@ -15,10 +15,10 @@ class Settings(BaseSettings):
     embedding_model_revision: str | None = None
     embedding_device: str = "auto"
     # Minimum cosine score for a retrieved chunk to count as evidence. The
-    # 0.42 default matches real MiniLM similarity ranges; sandboxes running
-    # the deterministic token-hash embedding emulation calibrate this lower
-    # via RETRIEVAL_MIN_SCORE because that geometry scores relevant short
-    # queries lower. Downstream extractive/grounding guards are unchanged.
+    # 0.42 is validated with the pinned BGE-small-en-v1.5 weights. Sandboxes
+    # running the deterministic token-hash test emulation may calibrate this
+    # lower via RETRIEVAL_MIN_SCORE because that geometry scores relevant
+    # short queries lower. Downstream grounding and refusal guards are unchanged.
     retrieval_min_score: float = 0.42
     demo_employee_id: str = "E102"
     cors_origins: str = "http://127.0.0.1:7860,http://localhost:7860,http://localhost:3000"
