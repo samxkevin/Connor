@@ -1,0 +1,86 @@
+{"ready":true,"route":"/connor-voice/session","transport":"same-origin","sessions":0}
+=== DOM & BRAND CHECK ===
+{
+  "tab_count": 3,
+  "tabs_visible": 3,
+  "body_text_tab_hits": 1,
+  "wordmark_text": "C.O.N.N.O.R.",
+  "wordmark_font_size": "68px",
+  "acronym_text": "Conversational Operations Navigator for Needs, Onboarding & Resolution",
+  "acronym_font_size": "22px",
+  "accent_2": "#f97316",
+  "has_body_dark": true
+}
+=== CHAT INTRO AUDIO CHECK ===
+{
+  "visible": true,
+  "src_prefix": "blob:http://127.0.0.1:17861/15",
+  "duration": 2.2,
+  "currentTime": 0.363609,
+  "paused": false,
+  "ended": false,
+  "readyState": 4,
+  "note": "Playing introduction (Connor)."
+}
+=== SHIFT+ENTER CHECK === 'line1\nline2'
+=== VOICE START INTRO CHECK ===
+{
+  "state_during_intro": "speaking",
+  "status_text": "Connor is speaking \u00b7 mic paused",
+  "session_id_len": 48,
+  "intro_count": 1,
+  "start_disabled": true,
+  "end_disabled": false
+}
+=== VOICE AUTO-LISTENING AFTER INTRO: OK ===
+=== 422 RECOVERY & MULTI-TURN CHECK ===
+{
+  "origSession": "6d7e1637c2034645bb2237897f6709314642f7052c0a48c8",
+  "r1_status": 422,
+  "r1_recoverable": true,
+  "r1_code": "unintelligible",
+  "r1_detail": "I could not understand that. Please try again.",
+  "r2_status": 200,
+  "r2_same_session": true,
+  "r2_answer": "Full-time employees receive 18 annual leave days per calendar year.",
+  "still_active": true
+}
+=== VOICE END SESSION CLEANUP: OK ===
+=== LIGHT MODE CHECK ===
+{
+  "theme": "light",
+  "has_body_dark": false,
+  "body_bg": "rgb(246, 245, 242)"
+}
+=== MOBILE TABS CHECK ===
+[
+  {
+    "text": "Text conversation",
+    "visible": true
+  },
+  {
+    "text": "Continuous voice",
+    "visible": true
+  },
+  {
+    "text": "Upload a recording",
+    "visible": true
+  }
+]
+=== CONSOLE WARNINGS/ERRORS ===
+Total warnings/errors: 18
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM
+  [error] Element is not in the DOM

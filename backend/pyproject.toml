@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "connor-helpdesk"
+version = "0.1.0"
+description = "Conversational Operations Navigator for Needs, Onboarding & Resolution"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn[standard]>=0.30,<1", "pydantic-settings>=2.5,<3",
+  "psycopg[binary]>=3.2,<4", "pgvector>=0.3,<1",
+  "langgraph>=0.2,<2", "mcp>=1.30,<2", "python-multipart>=0.0.12,<1",
+  "httpx>=0.27,<1"
+]
+[project.optional-dependencies]
+rag = ["sentence-transformers>=3.1,<6"]
+local-llm = ["torch>=2.4,<3", "transformers>=4.48,<6", "accelerate>=1.2,<2"]
+gpu-quantization = ["bitsandbytes>=0.45; platform_system == 'Linux'"]
+local-voice = ["numpy>=1.24,<3", "faster-whisper>=1.1,<2", "kokoro>=0.9,<1", "av>=12,<14.3", "soundfile>=0.13,<1"]
+notebook = ["gradio==5.50.0", "requests>=2.32,<3", "psutil>=6,<8"]
+gradio-ui = ["gradio==5.50.0"]
+test = ["numpy>=1.24,<3", "av>=12,<14.3", "pytest>=8,<10", "pytest-asyncio>=1.5,<2", "httpx>=0.27,<1"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: tests require a live PostgreSQL/pgvector service and MCP process"]

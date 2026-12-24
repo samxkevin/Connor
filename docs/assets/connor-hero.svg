@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 480" role="img" aria-label="CONNOR: a metallic hexagonal assistant core connected to policy, database, security, tool and voice nodes beside a conversation bubble">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0c0f"/>
+      <stop offset="0.55" stop-color="#101317"/>
+      <stop offset="1" stop-color="#15181d"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2f4f6"/>
+      <stop offset="0.5" stop-color="#a8afb8"/>
+      <stop offset="1" stop-color="#d9dde2"/>
+    </linearGradient>
+    <linearGradient id="steelH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8f96a1"/>
+      <stop offset="0.5" stop-color="#e6e9ec"/>
+      <stop offset="1" stop-color="#8f96a1"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0.20"/>
+      <stop offset="0.6" stop-color="#2dd4bf" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#7ff0de"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="soft2" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+  </defs>
+
+  <!-- canvas -->
+  <rect width="1280" height="480" fill="url(#bg)"/>
+  <g stroke="#ffffff" stroke-opacity="0.028" stroke-width="1">
+    <path d="M80 0V480M160 0V480M240 0V480M320 0V480M400 0V480M480 0V480M560 0V480M640 0V480M720 0V480M800 0V480M880 0V480M960 0V480M1040 0V480M1120 0V480M1200 0V480"/>
+    <path d="M0 80H1280M0 160H1280M0 240H1280M0 320H1280M0 400H1280"/>
+  </g>
+  <rect width="1280" height="140" fill="url(#sheen)"/>
+
+  <!-- faint particles -->
+  <g fill="#c9ced6">
+    <circle cx="90" cy="70" r="1.6" opacity="0.35"/>
+    <circle cx="250" cy="420" r="1.4" opacity="0.28"/>
+    <circle cx="740" cy="450" r="1.7" opacity="0.30"/>
+    <circle cx="1210" cy="90" r="1.5" opacity="0.30"/>
+    <circle cx="1140" cy="410" r="1.3" opacity="0.24"/>
+    <circle cx="60" cy="250" r="1.4" opacity="0.22"/>
+    <circle cx="860" cy="60" r="1.5" opacity="0.26"/>
+  </g>
+
+  <!-- connection lines: core to satellites -->
+  <g stroke="#8f96a1" stroke-opacity="0.4" stroke-width="1.3" fill="none">
+    <path d="M400 240 L188 140"/>
+    <path d="M400 240 L176 350"/>
+    <path d="M400 240 L642 132"/>
+    <path d="M400 240 L660 352"/>
+    <path d="M400 240 L400 92"/>
+  </g>
+  <g fill="#2dd4bf" opacity="0.85">
+    <circle cx="294" cy="190" r="2.6"/>
+    <circle cx="288" cy="295" r="2.6"/>
+    <circle cx="521" cy="186" r="2.6"/>
+    <circle cx="530" cy="296" r="2.6"/>
+    <circle cx="400" cy="166" r="2.6"/>
+  </g>
+
+  <!-- right side: conversation bubble -->
+  <g transform="translate(905 205)">
+    <rect x="0" y="0" width="290" height="150" rx="22" fill="#14181d" fill-opacity="0.85" stroke="url(#steelH)" stroke-opacity="0.5" stroke-width="2"/>
+    <path d="M56 150 L56 196 L104 150 Z" fill="#14181d" fill-opacity="0.85" stroke="url(#steelH)" stroke-opacity="0.5" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M56 150 H104" stroke="#14181d" stroke-width="6"/>
+    <g>
+      <circle cx="70" cy="75" r="11" fill="#2dd4bf" opacity="0.9"/>
+      <circle cx="120" cy="75" r="11" fill="#c9ced6" opacity="0.55"/>
+      <circle cx="170" cy="75" r="11" fill="#c9ced6" opacity="0.35"/>
+    </g>
+    <g stroke="#8f96a1" stroke-opacity="0.5" stroke-width="2" stroke-linecap="round">
+      <path d="M212 62 H254"/>
+      <path d="M212 76 H246"/>
+      <path d="M212 90 H236"/>
+    </g>
+  </g>
+
+  <!-- satellite badges -->
+  <!-- policy document (top left) -->
+  <g transform="translate(176 132)">
+    <path d="M0 -34 L29 -17 L29 17 L0 34 L-29 17 L-29 -17 Z" fill="#12151a" stroke="#3b4047" stroke-width="2"/>
+    <rect x="-11" y="-15" width="22" height="30" rx="3" fill="#171b21" stroke="url(#steel)" stroke-width="1.8"/>
+    <g stroke="#a8afb8" stroke-width="1.8" stroke-linecap="round">
+      <path d="M-6 -8 H6"/>
+      <path d="M-6 -1 H6"/>
+      <path d="M-6 6 H2"/>
+    </g>
+  </g>
+  <!-- database (bottom left) -->
+  <g transform="translate(164 356)">
+    <path d="M0 -34 L29 -17 L29 17 L0 34 L-29 17 L-29 -17 Z" fill="#12151a" stroke="#3b4047" stroke-width="2"/>
+    <g fill="none" stroke="url(#steel)" stroke-width="1.8">
+      <ellipse cx="0" cy="-10" rx="13" ry="5.5"/>
+      <path d="M-13 -10 V8 C-13 14 -7 17 0 17 C7 17 13 14 13 8 V-10"/>
+      <path d="M-13 -1 C-13 5 -7 8 0 8 C7 8 13 5 13 -1" stroke="#2dd4bf" stroke-opacity="0.85"/>
+    </g>
+  </g>
+  <!-- security shield (top right of core) -->
+  <g transform="translate(648 124)">
+    <path d="M0 -34 L29 -17 L29 17 L0 34 L-29 17 L-29 -17 Z" fill="#12151a" stroke="#3b4047" stroke-width="2"/>
+    <path d="M0 -17 L13 -11 V1 C13 10 6 15 0 17 C-6 15 -13 10 -13 1 V-11 Z" fill="#171b21" stroke="url(#steel)" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M-5 0 L-1 5 L6 -4" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- voice waveform (bottom right of core) -->
+  <g transform="translate(666 358)">
+    <path d="M0 -34 L29 -17 L29 17 L0 34 L-29 17 L-29 -17 Z" fill="#12151a" stroke="#3b4047" stroke-width="2"/>
+    <g stroke-linecap="round" stroke-width="3">
+      <path d="M-14 -6 V6" stroke="#a8afb8"/>
+      <path d="M-7 -12 V12" stroke="#c9ced6"/>
+      <path d="M0 -17 V17" stroke="#2dd4bf"/>
+      <path d="M7 -10 V10" stroke="#c9ced6"/>
+      <path d="M14 -5 V5" stroke="#a8afb8"/>
+    </g>
+  </g>
+  <!-- tools gear (top center) -->
+  <g transform="translate(400 78)">
+    <path d="M0 -30 L26 -15 L26 15 L0 30 L-26 15 L-26 -15 Z" fill="#12151a" stroke="#3b4047" stroke-width="2"/>
+    <g fill="none" stroke="url(#steel)" stroke-width="1.8">
+      <circle cx="0" cy="0" r="11"/>
+      <circle cx="0" cy="0" r="4.5"/>
+      <path d="M0 -16 V-13 M0 13 V16 M-16 0 H-13 M13 0 H16 M-11.3 -11.3 L-9.2 -9.2 M9.2 9.2 L11.3 11.3 M-11.3 11.3 L-9.2 9.2 M9.2 -9.2 L11.3 -11.3"/>
+    </g>
+  </g>
+
+  <!-- central emblem -->
+  <g transform="translate(400 240)">
+    <circle r="150" fill="url(#halo)"/>
+    <circle r="132" fill="none" stroke="#9aa3ad" stroke-opacity="0.16" stroke-width="1.4"/>
+    <circle r="116" fill="none" stroke="#9aa3ad" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="3 9"/>
+    <path d="M104 0 L52 90 L-52 90 L-104 0 L-52 -90 L52 -90 Z" fill="#0e1114" fill-opacity="0.94" stroke="url(#steel)" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M104 0 L52 90 L-52 90 L-104 0" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- inner agent graph -->
+    <g stroke="#7d868f" stroke-opacity="0.9" stroke-width="1.6">
+      <path d="M0 0 L-44 -28 M0 0 L46 -22 M0 0 L2 50 M0 0 L-46 34 M0 0 L44 38 M-44 -28 L46 -22 M-46 34 L44 38"/>
+    </g>
+    <g fill="#e8eaed">
+      <circle cx="-44" cy="-28" r="6.5"/>
+      <circle cx="46" cy="-22" r="6.5"/>
+      <circle cx="2" cy="50" r="6.5"/>
+      <circle cx="-46" cy="34" r="6.5"/>
+      <circle cx="44" cy="38" r="6.5"/>
+    </g>
+    <g fill="#2dd4bf" opacity="0.9">
+      <circle cx="-44" cy="-28" r="2.4"/>
+      <circle cx="46" cy="-22" r="2.4"/>
+      <circle cx="2" cy="50" r="2.4"/>
+    </g>
+    <circle r="20" fill="url(#core)" filter="url(#soft)" opacity="0.85"/>
+    <circle r="12" fill="url(#core)"/>
+    <circle r="5" fill="#0a0c0f" fill-opacity="0.55"/>
+    <!-- vertex rivets -->
+    <g fill="url(#steel)">
+      <circle cx="104" cy="0" r="4.5"/>
+      <circle cx="52" cy="90" r="4.5"/>
+      <circle cx="-52" cy="90" r="4.5"/>
+      <circle cx="-104" cy="0" r="4.5"/>
+      <circle cx="-52" cy="-90" r="4.5"/>
+      <circle cx="52" cy="-90" r="4.5"/>
+    </g>
+  </g>
+
+  <!-- baseline accent -->
+  <path d="M80 448 H520" stroke="url(#steelH)" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M560 448 H700" stroke="#2dd4bf" stroke-opacity="0.5" stroke-width="2"/>
+</svg>

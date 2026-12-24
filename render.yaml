@@ -1,0 +1,79 @@
+# Prepared Render Blueprint. Syncing this file provisions billable cloud services.
+# Do not sync until an operator explicitly approves the estimate and account.
+services:
+  - type: web
+    name: connor-api
+    runtime: docker
+    plan: standard # 1 CPU / 2 GB RAM: local sentence-transformers inference
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    dockerCommand: >-
+      sh -c "python -c 'from app.db.schema import initialize; initialize()'
+      && python -c 'from app.rag.service import index_policies; print(\"Indexed policy chunks:\", index_policies())'
+      && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: connor-db
+          property: connectionString
+      - key: MCP_URL
+        value: http://mcp:8000/mcp
+      - key: MCP_ALLOWED_HOSTS
+        value: mcp:8000
+      - key: MCP_DEMO_EMPLOYEE_ID
+        value: E102
+      - key: DEMO_EMPLOYEE_ID
+        value: E102
+      - key: MODEL_PROVIDER
+        value: anthropic
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: DEMO_ACCESS_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DEMO_RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: CORS_ORIGINS
+        value: http://localhost:3000
+
+  - type: pserv
+    name: mcp
+    runtime: docker
+    plan: starter # 0.5 CPU / 512 MB RAM; internal-only MCP protocol service
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: >-
+      sh -c "python -c 'from app.db.schema import initialize; initialize()'
+      && python -m app.mcp.server"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: connor-db
+          property: connectionString
+      - key: MCP_DEMO_EMPLOYEE_ID
+        value: E102
+      - key: MCP_PORT
+        value: "8000"
+      - key: MCP_ALLOWED_HOSTS
+        value: mcp:8000
+
+databases:
+  - name: connor-db
+    region: oregon
+    plan: basic-1gb
+    databaseName: connor
+    user: connor
+    postgresMajorVersion: "16"
+    ipAllowList: [] # Render private-network access only
