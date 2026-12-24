@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feature/huggingface-model-validation
     paths:
       - ".github/workflows/hf-model-validation.yml"
       - "backend/app/config.py"
