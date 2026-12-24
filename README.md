@@ -165,7 +165,7 @@ MCP_PORT=8001 python -m app.mcp.server &      # separate MCP process
 uvicorn app.main:app --port 8000              # run from backend/
 ```
 
-The primary interactive demo is the notebook (see Colab section). The optional web client runs with `cd frontend && npm ci && npm run dev` and proxies API calls through `app/api/connor/[...path]`.
+The primary interactive demo is the notebook (see the hosted notebook demo below). The optional web client runs with `cd frontend && npm ci && npm run dev` and proxies API calls through `app/api/connor/[...path]`.
 
 ## Configuration and .env.example
 
@@ -193,11 +193,11 @@ docker compose logs -f api
 
 The `db` service is `pgvector/pgvector:pg16` with a health check; `mcp` waits for the database, initializes the synthetic schema, and serves MCP; `api` indexes the six policies, then serves FastAPI on port 8000. The CI `compose` job builds these images and verifies readiness plus a live API to MCP to PostgreSQL balance lookup on every pull request.
 
-## Colab notebook
+## Hosted notebook demo
 
-[`notebooks/Connor_Gradio_Demo.ipynb`](notebooks/Connor_Gradio_Demo.ipynb) is the self-contained demo for a Python 3.12 Jupyter runtime (Google Colab supported). Running all cells top to bottom detects hardware, installs dependencies (including Gradio 5.50.0 without replacing an existing CUDA PyTorch build), checks out the repository, runs the unit tests, starts PostgreSQL with pgvector, seeds the synthetic schema, starts the MCP process with protocol discovery, indexes the six policies, loads a local instruction model when memory allows, starts FastAPI with readiness checks, runs acceptance checks, and launches the Gradio interface with a temporary share URL.
+[`notebooks/Connor_Gradio_Demo.ipynb`](notebooks/Connor_Gradio_Demo.ipynb) is the self-contained demo for a Python 3.12 Jupyter runtime, including Google's hosted notebook runtime. Running all cells top to bottom detects hardware, installs dependencies (including Gradio 5.50.0 without replacing an existing CUDA PyTorch build), checks out the repository, runs the unit tests, starts PostgreSQL with pgvector, seeds the synthetic schema, starts the MCP process with protocol discovery, indexes the six policies, loads a local instruction model when memory allows, starts FastAPI with readiness checks, runs acceptance checks, and launches the Gradio interface with a temporary share URL.
 
-GPU use (for example a Colab T4) is optional and only affects speed:
+GPU use (for example a free hosted T4 runtime) is optional and only affects speed:
 
 - **With GPU:** the `local-llm` and `local-voice` extras accelerate instruction-model generation, faster-whisper transcription, and Kokoro synthesis.
 - **Without GPU:** the workflow uses the grounded extractive generator (no model weights required), and STT/TTS run on CPU more slowly. The full text test suite, RAG, MCP, and guardrail checks need no GPU at all.
