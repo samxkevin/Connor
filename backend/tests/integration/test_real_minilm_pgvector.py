@@ -165,10 +165,20 @@ def test_real_minilm_weights_index_and_retrieve_all_six_policies(monkeypatch):
         for question, expected_source in questions:
             hits = rag.retrieve(question, limit=4)
             ranked_sources = [hit["source_path"] for hit in hits]
-            assert expected_source in ranked_sources, (
-                f"{expected_source} was not retrieved for {question!r}; "
-                f"got {[(hit['source_path'], round(hit['score'], 4)) for hit in hits]}"
-            )
+            if expected_source not in ranked_sources:
+                # Diagnose the nearest neighbours below the application's
+                # evidence threshold. This distinguishes a ranking problem
+                # from a conservative threshold refusal without changing it.
+                nearest = rag.retrieve(question, limit=6, threshold=-1.0)
+                nearest_summary = [
+                    (hit["source_path"], round(hit["score"], 4))
+                    for hit in nearest
+                ]
+                pytest.fail(
+                    f"{expected_source} was not returned at RETRIEVAL_MIN_SCORE="
+                    f"{settings.retrieval_min_score} for {question!r}; "
+                    f"unfiltered nearest neighbours: {nearest_summary}"
+                )
             expected_hit = next(
                 hit for hit in hits if hit["source_path"] == expected_source
             )
