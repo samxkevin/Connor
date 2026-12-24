@@ -93,8 +93,8 @@ See [docs/architecture.md](docs/architecture.md) for the extended design notes.
 
 ## RAG implementation and source-grounded answers
 
-- Six synthetic Markdown policies in [`data/policies/`](data/policies/) (leave and attendance, sick leave, work from home, IT equipment, password and access, helpdesk escalation) are chunked by section and embedded with `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions, verified before indexing).
-- Vectors, section metadata, source path, content hash, and embedding model are stored in the PostgreSQL `policy_chunks` table and queried with pgvector cosine similarity. The score threshold is configuration (`RETRIEVAL_MIN_SCORE`, default `0.42`) and was never lowered to make tests pass.
+- Six synthetic Markdown policies in [`data/policies/`](data/policies/) (leave and attendance, sick leave, work from home, IT equipment, password and access, helpdesk escalation) are chunked by section and embedded with `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions). The default model is pinned to Hub commit `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` so notebook, local and CI runs use the same weights.
+- Vectors, section metadata, source path, content hash, and the model-plus-revision identity are stored in the PostgreSQL `policy_chunks` table and queried with pgvector cosine similarity. A model revision change therefore triggers re-embedding instead of silently mixing vectors from different weights. The score threshold is configuration (`RETRIEVAL_MIN_SCORE`, default `0.42`) and was never lowered to make tests pass.
 - Composed answers must stay grounded in the retrieved passages: the extractive path stitches sentences verbatim from evidence and fails visibly with coverage diagnostics when evidence is missing; the local instruction path (when loaded) runs at temperature zero and passes the same grounding, citation, and refusal checks.
 - Questions the corpus cannot support, such as leave payout on resignation, get an explicit refusal instead of a plausible invention. Every grounded answer carries citation metadata that the UI renders as source cards.
 
@@ -176,7 +176,7 @@ The primary interactive demo is the notebook (see the hosted notebook demo below
 | `DATABASE_URL`, `POSTGRES_PASSWORD` | PostgreSQL connection for API, MCP, and RAG |
 | `DEMO_EMPLOYEE_ID`, `MCP_DEMO_EMPLOYEE_ID` | Synthetic identity boundary (default `E102`) |
 | `MCP_URL`, `MCP_HOST`, `MCP_PORT`, `MCP_ALLOWED_HOSTS` | MCP endpoint and allowlist (default `127.0.0.1:8001`) |
-| `EMBEDDING_MODEL`, `EMBEDDING_DEVICE` | Local embedding model (default `all-MiniLM-L6-v2`) |
+| `EMBEDDING_MODEL`, `EMBEDDING_MODEL_REVISION`, `EMBEDDING_DEVICE` | Local embedding model, optional Hub revision override, and device selection |
 | `LOCAL_LLM_MODEL`, `LOCAL_LLM_MAX_NEW_TOKENS` | Optional instruction model path; empty falls back to the extractive generator |
 | `WHISPER_MODEL`, `TTS_MODEL`, `TTS_VOICE`, `VOICE_MAX_SECONDS` | Local speech recognition and synthesis (defaults `base.en`, `Kokoro-82M`, `am_michael`, 120) |
 | `RETRIEVAL_MIN_SCORE` | pgvector similarity threshold (default `0.42`) |
@@ -216,6 +216,8 @@ npm ci && npm audit && npm test && npm run lint && npm run typecheck && npm run 
 ```
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs three jobs on every pull request: `backend` (offline suite plus live PostgreSQL, MCP, and pgvector integration tests plus a `pip-audit` dependency audit), `frontend` (`npm ci`, `npm audit`, tests, lint, typecheck, build), and `compose` (image build and a live API-to-MCP-to-PostgreSQL request). Evaluation evidence and historical browser screenshots are in [`docs/evidence/`](docs/evidence/); test sources are in [`backend/tests/`](backend/tests/).
+
+A separate [Hugging Face model-validation workflow](.github/workflows/hf-model-validation.yml) runs weekly, on relevant model/RAG changes, or manually. It downloads the actual pinned MiniLM weights, embeds all six policy documents, and verifies semantic retrieval through a real pgvector database created only for that test. The ordinary CI remains fast and deterministic; its token-hash fixture verifies database mechanics, not model quality. The HF validation uses the public model anonymously and does not require an HF token or paid HF compute.
 
 **Verification boundary:** automated tests and CI do not prove audible playback, physical microphone behavior, or notebook browser rendering. Those stages require a human session on a machine with a microphone.
 
