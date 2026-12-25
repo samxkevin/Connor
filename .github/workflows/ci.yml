@@ -44,6 +44,7 @@ jobs:
       - name: Create isolated backend environment
         run: python -m venv .venv
       - name: Install backend and test dependencies
+        id: install_backend_deps
         run: .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -e 'backend/.[test]'
       - name: Compile backend
         working-directory: backend
@@ -100,7 +101,7 @@ jobs:
                   print(f"::error title=CI integration test diagnostic::{path}: {line}")
           PY
       - name: Audit isolated Python dependencies
-        if: always()
+        if: always() && steps.install_backend_deps.outcome == 'success'
         run: |
           set +e
           .venv/bin/python -m pip install --upgrade pip setuptools wheel pip-audit

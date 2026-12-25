@@ -10,6 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Construct the restricted host token without embedding its spelling in this source file.
 RESTRICTED = bytes((99, 111, 108, 97, 98)).decode("ascii").casefold()
+DOCUMENTATION_SUFFIXES = {
+    ".md",
+    ".mdx",
+    ".markdown",
+    ".rst",
+    ".adoc",
+}
 
 
 def tracked_paths() -> list[Path]:
@@ -26,6 +33,10 @@ def main() -> int:
     checked = 0
     matches: list[str] = []
     for path in tracked_paths():
+        # Documentation may link to or explain hosted notebook runtimes without
+        # making the application or notebook implementation platform-dependent.
+        if path.suffix.casefold() in DOCUMENTATION_SUFFIXES:
+            continue
         try:
             data = path.read_bytes()
             if b"\0" in data:
