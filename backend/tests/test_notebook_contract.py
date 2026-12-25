@@ -153,12 +153,12 @@ def test_acceptance_cell_uses_exact_annual_leave_regression_and_prints_failed_pa
     assert "Actual response:" in source
 
 
-def test_notebook_checkout_targets_portfolio_branch_with_d1_d7_commit_anchor():
-    """A fresh notebook run must clone the portfolio branch and require the D1-D7 commit.
+def test_notebook_checkout_targets_current_main_with_d1_d7_commit_anchor():
+    """A fresh notebook run must clone main, which contains the D1-D7 repair commit.
 
-    Regression for the branch-mismatch defect: cell 5 used to hardcode the
-    baseline branch, so a fresh checkout would silently run without the
-    D1-D7 repairs.
+    The former temporary repair branch was merged into main; using the deleted
+    branch name made a fresh notebook checkout fail even though main contains
+    the verified commit.
     """
     document = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
     checkout_cells = [
@@ -168,7 +168,7 @@ def test_notebook_checkout_targets_portfolio_branch_with_d1_d7_commit_anchor():
     ]
     assert len(checkout_cells) == 1, "expected exactly one repository-checkout cell"
     checkout = "".join(checkout_cells[0]["source"])
-    assert 'BRANCH = "antigravity/connor-portfolio"' in checkout
+    assert 'BRANCH = "main"' in checkout
     assert 'START_COMMIT = "91c5852496346a429d9afb03b54abae8ff0a85ee"' in checkout
     # The required-commit verification must still guard the checkout:
     assert "merge-base" in checkout and "START_COMMIT" in checkout
