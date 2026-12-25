@@ -26,7 +26,7 @@ def tracked_paths() -> list[Path]:
         check=True,
         capture_output=True,
     )
-    return [ROOT / item.decode("utf-8") for item in result.stdout.split(b"\\0") if item]
+    return [ROOT / item.decode("utf-8") for item in result.stdout.split(b"\0") if item]
 
 
 def main() -> int:
@@ -39,14 +39,14 @@ def main() -> int:
             continue
         try:
             data = path.read_bytes()
-            if b"\\0" in data:
+            if b"\0" in data:
                 continue
             content = data.decode("utf-8")
             if path.suffix.casefold() == ".ipynb":
                 notebook = json.loads(content)
                 # Execution output and frontend metadata are runtime artifacts; audit
                 # authored markdown/code so saved logs do not make portability fail.
-                content = "\\n".join(
+                content = "\n".join(
                     "".join(cell.get("source", []))
                     for cell in notebook.get("cells", [])
                 )
