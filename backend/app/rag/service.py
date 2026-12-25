@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from functools import lru_cache
 import hashlib
+import math
+import os
 import psycopg
 from pgvector import Vector
 from pgvector.psycopg import register_vector
@@ -12,6 +14,25 @@ EMBEDDING_DIMENSIONS = 384
 
 @lru_cache(maxsize=1)
 def embedder():
+    backend = os.getenv("EMBEDDING_BACKEND", "sentence-transformers").strip().lower()
+    if backend == "fastembed":
+        from fastembed import TextEmbedding
+
+        models = TextEmbedding.list_supported_models()
+        info = next((item for item in models if item.get("model") == settings.embedding_model), None)
+        if info is None:
+            raise ValueError(f"FastEmbed does not support {settings.embedding_model!r}")
+        dimension = int(info.get("dim", 0))
+        if dimension != EMBEDDING_DIMENSIONS:
+            raise ValueError(
+                f"Embedding model must return {EMBEDDING_DIMENSIONS} dimensions; got {dimension}"
+            )
+        cache_dir = os.getenv("FASTEMBED_CACHE_PATH") or None
+        return TextEmbedding(model_name=settings.embedding_model, cache_dir=cache_dir)
+
+    if backend not in {"sentence-transformers", "sentence_transformers", "torch"}:
+        raise ValueError(f"Unsupported EMBEDDING_BACKEND: {backend!r}")
+
     from sentence_transformers import SentenceTransformer
     device = settings.embedding_device
     if device == "auto":
@@ -33,7 +54,16 @@ def chunks(text: str, size: int = 180, overlap: int = 30) -> list[str]:
     return [" ".join(words[start:start + size]) for start in range(0, len(words), size - overlap) if words[start:start + size]]
 
 def embed(text: str) -> list[float]:
-    vector = embedder().encode(text, normalize_embeddings=True).tolist()
+    backend = os.getenv("EMBEDDING_BACKEND", "sentence-transformers").strip().lower()
+    if backend == "fastembed":
+        encoded = next(embedder().embed([text]))
+        vector = encoded.tolist() if hasattr(encoded, "tolist") else list(encoded)
+        vector = [float(value) for value in vector]
+        norm = math.sqrt(sum(value * value for value in vector))
+        if norm:
+            vector = [value / norm for value in vector]
+    else:
+        vector = embedder().encode(text, normalize_embeddings=True).tolist()
     if len(vector) != EMBEDDING_DIMENSIONS:
         raise ValueError("Embedding dimension mismatch")
     return vector
