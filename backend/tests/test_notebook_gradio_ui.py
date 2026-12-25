@@ -139,6 +139,19 @@ def make_wav():
     return output.getvalue()
 
 
+def test_gradio_hosted_mode_hides_optional_voice_controls(monkeypatch):
+    monkeypatch.setenv("CONNOR_ENABLE_VOICE", "false")
+    ui = ConnorGradioUI("http://127.0.0.1:8123", session=FakeSession(), gradio_module=FakeGradio)
+    components = _components(ui.blocks)
+    tabs = [item for item in components if isinstance(item, Container) and item.args]
+    labels = [tab.args[0] for tab in tabs if tab.args and tab.args[0] in {"Text conversation", "Continuous voice", "Upload a recording"}]
+    assert labels == ["Text conversation"]
+    html_blocks = [item for item in components if isinstance(item, Component) and item.args and isinstance(item.args[0], str)]
+    assert not any("connor-voice-start" in item.args[0] for item in html_blocks)
+    assert not any(item.kwargs.get("elem_id") in {"connor-intro-play", "connor-intro-audio"} for item in components)
+    ui.close()
+
+
 def test_gradio_workspace_builds_conversation_voice_and_upload_modes():
     ui = ConnorGradioUI("http://127.0.0.1:8123", session=FakeSession(), gradio_module=FakeGradio)
     assert isinstance(ui.blocks, FakeBlocks)
