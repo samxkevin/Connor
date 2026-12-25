@@ -1,0 +1,96 @@
+name: HF Model Validation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/hf-model-validation.yml"
+      - "backend/app/config.py"
+      - "backend/app/rag/**"
+      - "backend/pyproject.toml"
+      - "backend/tests/integration/test_real_minilm_pgvector.py"
+      - "data/policies/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/hf-model-validation.yml"
+      - "backend/app/config.py"
+      - "backend/app/rag/**"
+      - "backend/pyproject.toml"
+      - "backend/tests/integration/test_real_minilm_pgvector.py"
+      - "data/policies/**"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-model-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  real-embedding-models-pgvector:
+    name: Real Hugging Face embedding models + pgvector
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: connor
+          POSTGRES_USER: connor
+          POSTGRES_PASSWORD: connor_hf_validation
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U connor -d connor"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://connor:connor_hf_validation@localhost:5432/connor
+      EMBEDDING_DEVICE: cpu
+      RUN_HF_MODEL_VALIDATION: "1"
+      HF_HOME: /tmp/hf-home
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TOKENIZERS_PARALLELISM: "false"
+
+    steps:
+      - name: Check out CONNOR
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Cache Hugging Face embedding snapshots
+        uses: actions/cache@v4
+        with:
+          path: /tmp/hf-home/hub
+          key: hf-${{ runner.os }}-connor-embedding-candidates-v1
+
+      - name: Install CPU-only PyTorch
+        run: >-
+          python -m pip install
+          --index-url https://download.pytorch.org/whl/cpu
+          --extra-index-url https://pypi.org/simple
+          "torch>=2.4,<3"
+
+      - name: Install CONNOR test and RAG dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test,rag]"
+
+      - name: Compare real Hugging Face encoders through pgvector
+        working-directory: backend
+        run: |
+          python -m pytest -s -q -m integration \
+            tests/integration/test_real_minilm_pgvector.py

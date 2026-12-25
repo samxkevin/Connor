@@ -41,7 +41,8 @@ def embedder():
             device = "cuda" if torch.cuda.is_available() else "cpu"
         except ImportError:
             device = "cpu"
-    model = SentenceTransformer(settings.embedding_model, device=device)
+    revision = settings.resolved_embedding_model_revision
+    model = SentenceTransformer(settings.embedding_model, device=device, revision=revision or None)
     dimension = model.get_sentence_embedding_dimension()
     if dimension != EMBEDDING_DIMENSIONS:
         raise ValueError(f"Embedding model must return {EMBEDDING_DIMENSIONS} dimensions; got {dimension}")
@@ -115,7 +116,8 @@ def index_policies(directory: str | Path | None = None) -> int:
     root = Path(directory).expanduser().resolve() if directory is not None else default_policy_directory().resolve()
     files = sorted(root.glob("*.md"))
     if not files: raise ValueError(f"No Markdown policy files found in {root}")
-    model_version = settings.embedding_model
+    revision = settings.resolved_embedding_model_revision
+    model_version = f"{settings.embedding_model}@{revision}" if revision else settings.embedding_model
     with psycopg.connect(settings.database_url, connect_timeout=5, application_name="connor-policy-index") as conn:
         register_vector(conn)
         _ensure_policy_schema(conn)
