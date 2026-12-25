@@ -11,6 +11,9 @@
 [![Gradio 5.50.0](https://img.shields.io/badge/Gradio-5.50.0-F97316?style=for-the-badge&logo=gradio&logoColor=white)](notebooks/connor_gradio_demo.py)
 [![CI](https://img.shields.io/github/actions/workflow/status/samxkevin/Connor/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/samxkevin/Connor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2DA44E?style=for-the-badge)](LICENSE)
+[![Open in Colab (T4 GPU)](https://img.shields.io/badge/Google_Colab-T4_GPU-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/github/samxkevin/Connor/blob/main/notebooks/Connor_Gradio_Demo.ipynb)
+[![Render Live Demo](https://img.shields.io/badge/Render-Live_Demo-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://connor-live-m5yk.onrender.com)
+[![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Space-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://huggingface.co/spaces/samxkevin/connor-helpdesk)
 
 ![CONNOR hero emblem: a metallic hexagonal core connected to policy, database, security, tool and voice nodes beside a conversation bubble](docs/assets/connor-hero.svg)
 
