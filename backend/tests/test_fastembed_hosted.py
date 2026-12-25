@@ -27,6 +27,8 @@ def test_fastembed_backend_uses_mini_lm_model_and_normalizes(monkeypatch):
     fake_module.TextEmbedding = FakeTextEmbedding
     monkeypatch.setitem(sys.modules, "fastembed", fake_module)
     monkeypatch.setenv("EMBEDDING_BACKEND", "fastembed")
+    # The hosted Render Blueprint explicitly selects MiniLM; local defaults may use BGE.
+    monkeypatch.setattr(rag.settings, "embedding_model", "sentence-transformers/all-MiniLM-L6-v2")
     monkeypatch.setenv("FASTEMBED_CACHE_PATH", "/tmp/fastembed-test-cache")
     rag.embedder.cache_clear()
     try:
