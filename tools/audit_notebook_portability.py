@@ -10,6 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Construct the restricted host token without embedding its spelling in this source file.
 RESTRICTED = bytes((99, 111, 108, 97, 98)).decode("ascii").casefold()
+DOCUMENTATION_SUFFIXES = {
+    ".md",
+    ".mdx",
+    ".markdown",
+    ".rst",
+    ".adoc",
+}
 
 
 def tracked_paths() -> list[Path]:
@@ -19,23 +26,27 @@ def tracked_paths() -> list[Path]:
         check=True,
         capture_output=True,
     )
-    return [ROOT / item.decode("utf-8") for item in result.stdout.split(b"\0") if item]
+    return [ROOT / item.decode("utf-8") for item in result.stdout.split(b"\\0") if item]
 
 
 def main() -> int:
     checked = 0
     matches: list[str] = []
     for path in tracked_paths():
+        # Documentation may link to or explain hosted notebook runtimes without
+        # making the application or notebook implementation platform-dependent.
+        if path.suffix.casefold() in DOCUMENTATION_SUFFIXES:
+            continue
         try:
             data = path.read_bytes()
-            if b"\0" in data:
+            if b"\\0" in data:
                 continue
             content = data.decode("utf-8")
             if path.suffix.casefold() == ".ipynb":
                 notebook = json.loads(content)
                 # Execution output and frontend metadata are runtime artifacts; audit
                 # authored markdown/code so saved logs do not make portability fail.
-                content = "\n".join(
+                content = "\\n".join(
                     "".join(cell.get("source", []))
                     for cell in notebook.get("cells", [])
                 )
