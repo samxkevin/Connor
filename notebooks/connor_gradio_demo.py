@@ -2391,6 +2391,7 @@ class ConnorGradioUI:
                  gradio_module: Any | None = None, audio_directory: str | Path | None = None):
         self.api_url = _validate_api_url(api_url or local_api_url())
         self.session = session
+        self.voice_enabled = os.getenv("CONNOR_ENABLE_VOICE", "true").strip().lower() not in {"0", "false", "no", "off"}
         self.voice_store = None
         self._voice_routes_app = None
         self._chat_lock = threading.Lock()
@@ -2474,17 +2475,18 @@ class ConnorGradioUI:
                         send = gr.Button("Send", variant="primary", scale=1, elem_classes=["connor-primary"])
                     with gr.Row(elem_classes=["connor-examples"]):
                         gr.Markdown("Suggested: **How do I request annual leave?** · **What is my remaining leave balance?** · **What IT assets are assigned to me?**")
-                    with gr.Row(elem_classes=["connor-intro-bar"]):
-                        intro_play = gr.Button("Play introduction", elem_id="connor-intro-play")
-                        intro_note = gr.HTML("Press Play introduction to hear Connor introduce himself.", elem_id="connor-intro-note")
-                    intro_audio = gr.Audio(
-                        label="Spoken introduction",
-                        type="filepath",
-                        format="wav",
-                        autoplay=True,
-                        interactive=False,
-                        elem_id="connor-intro-audio",
-                    )
+                    if self.voice_enabled:
+                        with gr.Row(elem_classes=["connor-intro-bar"]):
+                            intro_play = gr.Button("Play introduction", elem_id="connor-intro-play")
+                            intro_note = gr.HTML("Press Play introduction to hear Connor introduce himself.", elem_id="connor-intro-note")
+                        intro_audio = gr.Audio(
+                            label="Spoken introduction",
+                            type="filepath",
+                            format="wav",
+                            autoplay=True,
+                            interactive=False,
+                            elem_id="connor-intro-audio",
+                        )
                     conversation_meta = gr.HTML(
                         value='<div class="connor-empty-source">Sources and agent activity will appear after a response.</div>',
                         elem_id="conversation_meta",
@@ -2493,7 +2495,8 @@ class ConnorGradioUI:
                         gr.Markdown(HELP_TEXT)
                     with gr.Accordion("Advanced response details", open=False):
                         details = gr.JSON(label="API metadata")
-                    intro_play.click(self._play_introduction, inputs=None, outputs=[intro_audio, intro_note])
+                    if self.voice_enabled:
+                        intro_play.click(self._play_introduction, inputs=None, outputs=[intro_audio, intro_note])
                     chat_outputs = [chatbot, message, conversation_meta, details]
                     send.click(self._thinking_status, inputs=None, outputs=[conversation_meta], queue=False).then(
                         self.chat_turn, inputs=[message, chatbot], outputs=chat_outputs,
@@ -2501,20 +2504,21 @@ class ConnorGradioUI:
                     message.submit(self._thinking_status, inputs=None, outputs=[conversation_meta], queue=False).then(
                         self.chat_turn, inputs=[message, chatbot], outputs=chat_outputs,
                         concurrency_limit=1, concurrency_id="connor-chat")
-            with gr.Tab("Continuous voice"):
-                gr.HTML(self._voice_panel_html())
-            with gr.Tab("Upload a recording"):
-                with gr.Column(elem_classes=["connor-panel"]):
-                    gr.Markdown("### Recorded-audio fallback\nUpload one human-recorded question. This path uses the same guarded voice API as live microphone turns.")
-                    audio_file = gr.File(label="Audio recording", file_types=[".wav", ".mp3", ".webm", ".ogg", ".mp4", ".m4a"], type="filepath")
-                    audio_submit = gr.Button("Transcribe and ask", variant="primary", elem_classes=["connor-primary"])
-                    audio_status = gr.Markdown()
-                    transcript = gr.Textbox(label="Transcript", lines=2, interactive=False)
-                    audio_answer = gr.Markdown(label="CONNOR response")
-                    audio_activity = gr.HTML()
-                    audio_details = gr.JSON(label="Advanced response details")
-                    speech = gr.Audio(label="Spoken response", type="filepath")
-                    audio_submit.click(self.submit_audio, inputs=[audio_file], outputs=[audio_status, transcript, audio_answer, audio_activity, audio_details, speech])
+            if self.voice_enabled:
+                with gr.Tab("Continuous voice"):
+                    gr.HTML(self._voice_panel_html())
+                with gr.Tab("Upload a recording"):
+                    with gr.Column(elem_classes=["connor-panel"]):
+                        gr.Markdown("### Recorded-audio fallback\nUpload one human-recorded question. This path uses the same guarded voice API as live microphone turns.")
+                        audio_file = gr.File(label="Audio recording", file_types=[".wav", ".mp3", ".webm", ".ogg", ".mp4", ".m4a"], type="filepath")
+                        audio_submit = gr.Button("Transcribe and ask", variant="primary", elem_classes=["connor-primary"])
+                        audio_status = gr.Markdown()
+                        transcript = gr.Textbox(label="Transcript", lines=2, interactive=False)
+                        audio_answer = gr.Markdown(label="CONNOR response")
+                        audio_activity = gr.HTML()
+                        audio_details = gr.JSON(label="Advanced response details")
+                        speech = gr.Audio(label="Spoken response", type="filepath")
+                        audio_submit.click(self.submit_audio, inputs=[audio_file], outputs=[audio_status, transcript, audio_answer, audio_activity, audio_details, speech])
 
     @staticmethod
     def _voice_panel_html() -> str:
