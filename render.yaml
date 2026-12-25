@@ -1,51 +1,54 @@
 # Free, text-first CONNOR demo. Free web instances sleep after 15 minutes.
 # The free Render Postgres database expires after 30 days.
 # No paid services, external inference APIs, or secrets are required.
-services:
-  - type: web
-    name: connor-live
-    runtime: python
-    plan: free
-    region: singapore
-    branch: deploy/render-live-free
-    buildCommand: python -m pip install --upgrade pip && python -m pip install -e "backend[hosted-demo]" && python deploy/render_live/warmup.py
-    startCommand: python deploy/render_live/start.py
-    healthCheckPath: /health/ready
-    envVars:
-      - key: PYTHON_VERSION
-        value: "3.11.11"
-      - key: EMBEDDING_BACKEND
-        value: fastembed
-      - key: EMBEDDING_MODEL
-        value: sentence-transformers/all-MiniLM-L6-v2
-      - key: FASTEMBED_CACHE_PATH
-        value: .fastembed-cache
-      - key: CONNOR_ENABLE_VOICE
-        value: "false"
-      - key: LOCAL_LLM_MODEL
-        value: ""
-      - key: DEMO_EMPLOYEE_ID
-        value: E102
-      - key: MCP_DEMO_EMPLOYEE_ID
-        value: E102
-      - key: MCP_HOST
-        value: 127.0.0.1
-      - key: MCP_PORT
-        value: "8001"
-      - key: MCP_URL
-        value: http://127.0.0.1:8001/mcp
-      - key: MCP_ALLOWED_HOSTS
-        value: 127.0.0.1:8001,localhost:8001
-      - key: DATABASE_URL
-        fromDatabase:
-          name: connor-live-db
-          property: connectionString
-
-databases:
-  - name: connor-live-db
-    databaseName: connor
-    user: connor
-    plan: free
-    region: singapore
-    postgresMajorVersion: "16"
-    ipAllowList: []
+projects:
+  - name: "My project"
+    environments:
+      - name: CONNOR
+        services:
+          - type: web
+            name: connor-live
+            runtime: python
+            plan: free
+            region: singapore
+            branch: deploy/render-live-free
+            buildCommand: python -m pip install --upgrade pip && python -m pip install -e "backend[hosted-demo]" && python deploy/render_live/warmup.py
+            startCommand: python deploy/render_live/start.py
+            healthCheckPath: /health/ready
+            envVars:
+              - key: PYTHON_VERSION
+                value: "3.11.11"
+              - key: EMBEDDING_BACKEND
+                value: fastembed
+              - key: EMBEDDING_MODEL
+                value: sentence-transformers/all-MiniLM-L6-v2
+              - key: FASTEMBED_CACHE_PATH
+                value: .fastembed-cache
+              - key: CONNOR_ENABLE_VOICE
+                value: "false"
+              - key: LOCAL_LLM_MODEL
+                value: ""
+              - key: DEMO_EMPLOYEE_ID
+                value: E102
+              - key: MCP_DEMO_EMPLOYEE_ID
+                value: E102
+              - key: MCP_HOST
+                value: 127.0.0.1
+              - key: MCP_PORT
+                value: "8001"
+              - key: MCP_URL
+                value: http://127.0.0.1:8001/mcp
+              - key: MCP_ALLOWED_HOSTS
+                value: 127.0.0.1:8001,localhost:8001
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: connor-live-db
+                  property: connectionString
+        databases:
+          - name: connor-live-db
+            databaseName: connor
+            user: connor
+            plan: free
+            region: singapore
+            postgresMajorVersion: "16"
+            ipAllowList: []
