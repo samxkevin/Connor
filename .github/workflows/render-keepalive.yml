@@ -1,0 +1,42 @@
+name: Keep CONNOR Render Free service awake
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/render-keepalive.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connor-render-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Wake and check the Render web service
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Send inbound traffic to CONNOR
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://connor-live-m5yk.onrender.com/health/ready"
+          for attempt in $(seq 1 12); do
+            code="$(curl --silent --show-error --output /tmp/connor-health.json --write-out '%{http_code}' --max-time 10 "$url" || true)"
+            echo "Attempt ${attempt}/12: HTTP ${code:-no response}"
+            if [[ "$code" == "200" ]]; then
+              cat /tmp/connor-health.json || true
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "CONNOR did not return HTTP 200 within the retry window."
+          cat /tmp/connor-health.json || true
+          exit 1
