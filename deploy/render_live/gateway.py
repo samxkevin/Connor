@@ -108,11 +108,20 @@ class StartupGateway:
 
     def _run_bootstrap(self, loop: asyncio.AbstractEventLoop) -> None:
         assert self._bootstrap is not None
-        try:
-            self._bootstrap(loop)
-        except Exception as exc:  # bootstrap owns logging and cleanup; keep the gateway alive
-            self.set_failure(type(exc).__name__)
-            print(f"[CONNOR] Bootstrap stopped unexpectedly: {type(exc).__name__}: {exc}", flush=True)
+        retry_delay = 15
+        while True:
+            try:
+                self._bootstrap(loop)
+                return
+            except Exception as exc:  # keep the front door alive and retry transient DB/MCP failures
+                self.set_failure(type(exc).__name__)
+                print(
+                    f"[CONNOR] Bootstrap stopped unexpectedly: {type(exc).__name__}: {exc}; "
+                    f"retrying in {retry_delay}s.",
+                    flush=True,
+                )
+                time.sleep(retry_delay)
+                retry_delay = min(retry_delay * 2, 60)
 
     async def __call__(self, scope, receive, send):
         scope_type = scope.get("type")
