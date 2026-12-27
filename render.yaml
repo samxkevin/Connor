@@ -1,4 +1,6 @@
 # Free, text-first CONNOR demo. Free web instances sleep after 15 minutes.
+# /health/ready is the fast HTTP-front-door check used during cold starts.
+# Full dependency readiness is reported separately at /health/agent-ready.
 # The free Render Postgres database expires after 30 days.
 # No paid services, external inference APIs, or secrets are required.
 projects:
