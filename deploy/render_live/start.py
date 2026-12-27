@@ -35,6 +35,7 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 from deploy.render_live.gateway import StartupGateway
+from deploy.render_live.self_ping import start_self_ping
 
 
 def bootstrap(gateway: StartupGateway, loop: asyncio.AbstractEventLoop) -> None:
@@ -78,6 +79,7 @@ def bootstrap(gateway: StartupGateway, loop: asyncio.AbstractEventLoop) -> None:
             future.result(timeout=120)
             startup_completed = True
             gateway.set_target(mounted_app)
+            start_self_ping()
             print("[CONNOR] Agent ready: Gradio, FastAPI, PostgreSQL, pgvector and MCP.", flush=True)
             return
         except Exception as exc:
