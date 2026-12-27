@@ -1,3 +1,4 @@
+# External page verification remains enabled after the deployment.
 name: Keep CONNOR Render Free service awake
 
 on:
