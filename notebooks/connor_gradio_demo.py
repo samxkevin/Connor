@@ -92,8 +92,9 @@ HEAD_HTML = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
-    'family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">'
+    'family=Roboto+Mono:wght@400;500;600&family=Roboto+Serif:opsz,wght@8..144,400;8..144,500;8..144,600&display=swap">'
 )
+
 CSS = r"""
 /* Font families loaded via <link> in head (avoiding adoptedStyleSheets @import warnings): Roboto+Serif, Roboto+Mono */
 :root, html[data-connor-theme="light"] {
@@ -260,7 +261,7 @@ html, body {
 }
 body {
   margin: 0;
-  font-family: 'Inter', Georgia, serif !important;
+  font-family: 'Roboto Serif', Georgia, serif !important;
 }
 #connor-glow {
   position: fixed;
@@ -298,7 +299,7 @@ body {
   overflow-x: hidden !important;
   background: transparent !important;
   color: var(--ink) !important;
-  font-family: 'Inter', Georgia, serif !important;
+  font-family: 'Roboto Serif', Georgia, serif !important;
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --button-primary-background-fill:var(--accent);
@@ -357,7 +358,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   background: transparent !important;
   color: var(--muted) !important;
   padding: 12px 18px !important;
-  font: 500 13px 'IBM Plex Mono', monospace !important;
+  font: 500 13px 'Roboto Mono', monospace !important;
   letter-spacing: 0.04em !important;
   cursor: pointer;
   transition: color 0.15s ease, border-color 0.15s ease;
@@ -400,7 +401,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   border-radius: 8px;
   color: var(--accent-2);
   background: var(--accent-2-soft);
-  font: 600 18px 'IBM Plex Mono', monospace;
+  font: 600 18px 'Roboto Mono', monospace;
 }
 .connor-brand-meta {
   display: flex;
@@ -408,12 +409,12 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   gap: 2px;
 }
 .connor-name {
-  font: 600 14px 'IBM Plex Mono', monospace;
+  font: 600 14px 'Roboto Mono', monospace;
   letter-spacing: 0.18em;
   color: var(--ink);
 }
 .connor-sub {
-  font: 400 10.5px 'IBM Plex Mono', monospace;
+  font: 400 10.5px 'Roboto Mono', monospace;
   letter-spacing: 0.1em;
   color: var(--muted);
   text-transform: uppercase;
@@ -432,7 +433,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
-  font: 500 10.5px 'IBM Plex Mono', monospace;
+  font: 500 10.5px 'Roboto Mono', monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -457,7 +458,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
-  font: 500 16px 'IBM Plex Mono', monospace;
+  font: 500 16px 'Roboto Mono', monospace;
   cursor: pointer;
 }
 #connor-theme-toggle:hover {
@@ -483,7 +484,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   align-items: center;
   gap: 8px;
   color: var(--accent);
-  font: 600 11px 'IBM Plex Mono', monospace;
+  font: 600 11px 'Roboto Mono', monospace;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -494,7 +495,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
 .connor-wordmark {
   margin: 10px 0 0;
   color: var(--ink);
-  font: 400 clamp(38px, 5.4vw, 68px)/1.02 'Inter', Georgia, serif;
+  font: 400 clamp(38px, 5.4vw, 68px)/1.02 'Roboto Serif', Georgia, serif;
   letter-spacing: 0.04em;
 }
 .connor-wordmark .dot {
@@ -504,7 +505,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   margin: 10px 0 0;
   max-width: 760px;
   color: var(--ink);
-  font: 500 clamp(16px, 1.85vw, 22px)/1.35 'Inter', Georgia, serif;
+  font: 500 clamp(16px, 1.85vw, 22px)/1.35 'Roboto Serif', Georgia, serif;
   letter-spacing: -0.01em;
 }
 .connor-tagline {
@@ -513,7 +514,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   gap: 10px;
   margin: 14px 0 0;
   color: var(--muted);
-  font: 400 14.5px/1.55 'Inter', Georgia, serif;
+  font: 400 14.5px/1.55 'Roboto Serif', Georgia, serif;
 }
 .connor-tagline:before {
   content: "";
@@ -541,13 +542,13 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   align-items: baseline;
 }
 .connor-pillar-name {
-  font: 600 11px 'IBM Plex Mono', monospace;
+  font: 600 11px 'Roboto Mono', monospace;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent);
 }
 .connor-pillar-desc {
-  font: 400 13px/1.5 'Inter', Georgia, serif;
+  font: 400 13px/1.5 'Roboto Serif', Georgia, serif;
   color: var(--muted);
 }
 
@@ -584,7 +585,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   background: var(--surface-2) !important;
   color: var(--ink) !important;
   padding: 14px 18px !important;
-  font: 400 15px/1.7 'Inter', Georgia, serif !important;
+  font: 400 15px/1.7 'Roboto Serif', Georgia, serif !important;
   max-width: min(92%, 820px) !important;
 }
 .connor-chatbot [data-testid="user"],
@@ -595,7 +596,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   background: var(--user) !important;
   color: var(--ink) !important;
   padding: 14px 18px !important;
-  font: 400 15px/1.7 'Inter', Georgia, serif !important;
+  font: 400 15px/1.7 'Roboto Serif', Georgia, serif !important;
   max-width: min(86%, 720px) !important;
 }
 /* User bubbles live in a right-aligned, shrink-wrapped row. The percentage
@@ -640,7 +641,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
 }
 .connor-composer label span {
   color: var(--muted) !important;
-  font: 500 11px 'IBM Plex Mono', monospace !important;
+  font: 500 11px 'Roboto Mono', monospace !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
   margin-bottom: 6px !important;
@@ -653,7 +654,7 @@ footer, .built-with, .built-with-gradio, [class*="built-with"],
   border-radius: 8px !important;
   background: var(--surface-solid) !important;
   color: var(--ink) !important;
-  font: 400 15px/1.5 'Inter', Georgia, serif !important;
+  font: 400 15px/1.5 'Roboto Serif', Georgia, serif !important;
 }
 .connor-composer textarea:focus,
 .connor-composer input:focus {
@@ -671,7 +672,7 @@ button.connor-primary,
   background: var(--accent) !important;
   color: var(--btn-ink) !important;
   box-shadow: none !important;
-  font: 600 12px 'IBM Plex Mono', monospace !important;
+  font: 600 12px 'Roboto Mono', monospace !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
   cursor: pointer;
@@ -691,7 +692,7 @@ button.connor-primary:hover,
 /* Suggested questions & Intro Audio Deck */
 .connor-examples {
   color: var(--muted) !important;
-  font: 400 12px/1.6 'IBM Plex Mono', monospace !important;
+  font: 400 12px/1.6 'Roboto Mono', monospace !important;
   gap: 8px !important;
   align-items: center !important;
   flex-wrap: wrap !important;
@@ -722,7 +723,7 @@ button.connor-primary:hover,
   border-radius: 7px !important;
   background: var(--surface-solid) !important;
   color: var(--ink) !important;
-  font: 600 11.5px 'IBM Plex Mono', monospace !important;
+  font: 600 11.5px 'Roboto Mono', monospace !important;
   letter-spacing: 0.08em !important;
   text-transform: uppercase !important;
   cursor: pointer;
@@ -741,7 +742,7 @@ button.connor-primary:hover,
   min-width: 180px;
   flex: 1 1 220px;
   color: var(--muted) !important;
-  font: 400 12px/1.5 'IBM Plex Mono', monospace !important;
+  font: 400 12px/1.5 'Roboto Mono', monospace !important;
 }
 #connor-intro-note p {
   margin: 0 !important;
@@ -768,7 +769,7 @@ button.connor-primary:hover,
 .connor-section-title {
   margin: 2px 0 10px;
   color: var(--ink);
-  font: 500 15px 'Inter', Georgia, serif;
+  font: 500 15px 'Roboto Serif', Georgia, serif;
 }
 .connor-source-grid {
   display: grid;
@@ -784,14 +785,14 @@ button.connor-primary:hover,
 }
 .connor-source-title {
   color: var(--ink);
-  font: 500 14px 'Inter', Georgia, serif;
+  font: 500 14px 'Roboto Serif', Georgia, serif;
 }
 .connor-source-meta,
 .connor-tools,
 .connor-empty-source {
   margin-top: 6px;
   color: var(--muted);
-  font: 400 11.5px/1.65 'IBM Plex Mono', monospace;
+  font: 400 11.5px/1.65 'Roboto Mono', monospace;
   overflow-wrap: anywhere;
 }
 .connor-pill {
@@ -803,7 +804,7 @@ button.connor-primary:hover,
   padding: 4px 10px;
   background: var(--surface-2);
   color: var(--accent);
-  font: 500 10.5px/1.4 'IBM Plex Mono', monospace;
+  font: 500 10.5px/1.4 'Roboto Mono', monospace;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -827,7 +828,7 @@ button.connor-primary:hover,
   background: var(--surface-2) !important;
   color: var(--ink) !important;
   padding: 12px 14px !important;
-  font: 500 13px 'IBM Plex Mono', monospace !important;
+  font: 500 13px 'Roboto Mono', monospace !important;
 }
 .gradio-container .accordion .prose,
 .gradio-container .accordion .prose *,
@@ -864,7 +865,7 @@ button.connor-primary:hover,
 }
 .connor-voice-label {
   color: var(--ink);
-  font: 500 clamp(22px, 2.8vw, 32px)/1.15 'Inter', Georgia, serif;
+  font: 500 clamp(22px, 2.8vw, 32px)/1.15 'Roboto Serif', Georgia, serif;
 }
 .connor-voice-status {
   display: inline-flex;
@@ -876,7 +877,7 @@ button.connor-primary:hover,
   border-radius: 999px;
   background: var(--surface-solid);
   color: var(--muted);
-  font: 500 12px/1.4 'IBM Plex Mono', monospace;
+  font: 500 12px/1.4 'Roboto Mono', monospace;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -962,7 +963,7 @@ button.connor-primary:hover,
   border-radius: 8px;
   background: var(--surface-solid);
   color: var(--ink);
-  font: 600 11.5px 'IBM Plex Mono', monospace;
+  font: 600 11.5px 'Roboto Mono', monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -996,7 +997,7 @@ button.connor-primary:hover,
 .connor-state-legend {
   margin-top: 12px;
   color: var(--muted);
-  font: 400 10.5px/1.6 'IBM Plex Mono', monospace;
+  font: 400 10.5px/1.6 'Roboto Mono', monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1015,7 +1016,7 @@ button.connor-primary:hover,
   border-radius: 8px;
   background: var(--surface-solid);
   color: var(--ink);
-  font: 400 14px/1.6 'Inter', Georgia, serif;
+  font: 400 14px/1.6 'Roboto Serif', Georgia, serif;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1037,7 +1038,7 @@ button.connor-primary:hover,
   display: block;
   margin-bottom: 5px;
   color: var(--accent);
-  font: 600 10px 'IBM Plex Mono', monospace;
+  font: 600 10px 'Roboto Mono', monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1063,7 +1064,7 @@ button.connor-primary:hover,
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--ink);
-  font: 600 10.5px 'IBM Plex Mono', monospace;
+  font: 600 10.5px 'Roboto Mono', monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
@@ -1077,7 +1078,7 @@ button.connor-primary:hover,
   max-width: 820px;
   margin-top: 12px;
   color: var(--muted);
-  font: 400 11.5px/1.7 'IBM Plex Mono', monospace;
+  font: 400 11.5px/1.7 'Roboto Mono', monospace;
 }
 
 @media (max-width: 860px) {
@@ -1119,150 +1120,6 @@ button.connor-primary:hover,
     transition: none !important;
   }
 }
-/* --- Visual refinement: calm, product-led workplace interface --- */
-:root, html[data-connor-theme="light"] {
-  --bg: #f5f7f5; --surface: rgba(255,255,255,.98); --surface-solid: #fff;
-  --surface-2: #f7f9f7; --ink: #1d2923; --muted: #63736a; --line: #e0e7e2;
-  --accent: #216b55; --accent-soft: rgba(33,107,85,.09);
-  --accent-2: #b87855; --accent-2-soft: rgba(184,120,85,.10);
-  --user: #edf4ef; --shadow: 0 8px 24px rgba(25,43,33,.045); --btn-ink: #fff;
-}
-html[data-connor-theme="dark"] {
-  --bg: #141a16; --surface: rgba(27,36,30,.98); --surface-solid: #1b241e;
-  --surface-2: #202b24; --ink: #e8efe9; --muted: #a0afa5; --line: #344138;
-  --accent: #83c7a6; --accent-soft: rgba(131,199,166,.11);
-  --accent-2: #d3a184; --accent-2-soft: rgba(211,161,132,.12);
-  --user: #25352b; --shadow: 0 12px 32px rgba(0,0,0,.22); --btn-ink: #102017;
-}
-html[data-connor-theme="metallic"] {
-  --bg: #15191d; --surface: rgba(31,36,41,.98); --surface-solid: #20262b;
-  --surface-2: #282f35; --ink: #eef1f3; --muted: #aab3ba; --line: #414a52;
-  --accent: #b8c4cc; --accent-soft: rgba(184,196,204,.12);
-  --accent-2: #98a7ae; --accent-2-soft: rgba(152,167,174,.12);
-  --user: #2b3339; --shadow: 0 12px 32px rgba(0,0,0,.28); --btn-ink: #171c20;
-}
-html, body, input, textarea, button, select,
-.gradio-container, .gradio-container * {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-#connor-glow, #connor-atmosphere { display: none !important; }
-.gradio-container, .connor-shell { max-width: 1200px !important; }
-.connor-nav { align-items: center; padding: 4px 0 15px; }
-.connor-mark {
-  width: 38px; height: 38px; border-color: var(--line); border-radius: 9px;
-  background: var(--surface-2); color: var(--accent);
-  font: 600 17px 'IBM Plex Mono', monospace;
-}
-.connor-name { font: 600 13px 'IBM Plex Mono', monospace; letter-spacing: .10em; }
-.connor-sub { font: 500 10px 'IBM Plex Mono', monospace; letter-spacing: .07em; }
-.connor-mode-pill {
-  border-radius: 6px; padding: 6px 9px; background: transparent;
-  font: 500 10px 'IBM Plex Mono', monospace; letter-spacing: .04em;
-}
-.connor-mode-dot { width: 6px; height: 6px; background: var(--accent-2); }
-#connor-theme-toggle {
-  position: static; width: 34px; height: 34px; border-radius: 8px;
-  box-shadow: none; font: 500 15px 'IBM Plex Mono', monospace;
-}
-#connor-theme-toggle:hover { background: var(--surface-2); border-color: var(--line); color: var(--accent); }
-.connor-intro {
-  grid-template-columns: minmax(0,1.4fr) minmax(280px,.86fr);
-  gap: clamp(24px,4vw,44px); padding: 30px 0 24px;
-}
-.connor-eyebrow { font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .12em; }
-.connor-wordmark {
-  margin-top: 12px; font: 600 clamp(34px,4.4vw,50px)/1.12 'Inter', sans-serif;
-  letter-spacing: -.045em;
-}
-.connor-wordmark .dot { color: inherit; }
-.connor-acronym {
-  margin-top: 9px; color: var(--muted);
-  font: 500 12px/1.6 'IBM Plex Mono', monospace; letter-spacing: 0;
-}
-.connor-tagline { margin-top: 13px; font: 400 14px/1.65 'Inter', sans-serif; }
-.connor-tagline:before { display: none; }
-.connor-intro-aside {
-  justify-content: flex-start; gap: 13px; padding: 19px 20px;
-  border-top: 1px solid var(--line); border-radius: 10px;
-  background: var(--surface-solid); box-shadow: none;
-}
-.connor-aside-heading { margin-bottom: 2px; color: var(--ink); font: 600 13px/1.4 'Inter', sans-serif; }
-.connor-pillar { grid-template-columns: minmax(112px,.75fr) minmax(0,1.6fr); gap: 12px; }
-.connor-pillar-name { color: var(--accent); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .045em; }
-.connor-pillar-desc { color: var(--muted); font: 400 12px/1.55 'Inter', sans-serif; }
-.connor-panel {
-  border-radius: 11px !important; background: var(--surface-solid) !important;
-  box-shadow: 0 1px 2px rgba(20,35,26,.025) !important;
-  padding: clamp(16px,2vw,24px) !important;
-}
-.connor-chat-panel { gap: 12px !important; }
-.connor-chatbot { min-height: 420px; font-family: 'Inter', sans-serif !important; }
-.connor-chatbot > div, .connor-chatbot .bubble-wrap, .connor-chatbot .wrapper { border-radius: 10px !important; }
-.connor-chatbot [data-testid="bot"], .connor-chatbot .message.bot {
-  border: 1px solid var(--line) !important; border-left: 1px solid var(--line) !important;
-  border-radius: 10px !important; background: var(--surface-2) !important;
-  padding: 13px 16px !important; font: 400 14px/1.7 'Inter', sans-serif !important;
-}
-.connor-chatbot [data-testid="user"], .connor-chatbot .message.user {
-  border: 1px solid var(--line) !important; border-right: 1px solid var(--line) !important;
-  border-radius: 10px !important; background: var(--user) !important;
-  padding: 13px 16px !important; font: 400 14px/1.7 'Inter', sans-serif !important;
-}
-.connor-composer label span { font: 600 10px 'IBM Plex Mono', monospace !important; letter-spacing: .06em !important; }
-.connor-composer textarea, .connor-composer input {
-  min-height: 54px !important; padding: 12px 14px !important;
-  border-radius: 8px !important; font: 400 14px/1.5 'Inter', sans-serif !important;
-}
-.connor-composer textarea:focus, .connor-composer input:focus {
-  border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--accent-soft) !important;
-}
-.connor-primary, .connor-primary button, button.connor-primary, .gradio-container button.primary {
-  min-height: 50px !important; border-radius: 8px !important;
-  border-color: var(--accent) !important; background: var(--accent) !important;
-  font: 600 12px 'Inter', sans-serif !important; letter-spacing: .015em !important;
-  text-transform: none !important;
-}
-.connor-primary:hover, .connor-primary button:hover, button.connor-primary:hover, .gradio-container button.primary:hover {
-  border-color: var(--accent) !important; box-shadow: 0 0 0 3px var(--accent-soft) !important;
-}
-.connor-examples { font: 400 12px/1.6 'Inter', sans-serif !important; }
-.connor-intro-bar { border-left: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
-#connor-intro-play {
-  border-color: var(--line) !important; border-radius: 7px !important;
-  font: 600 11px 'Inter', sans-serif !important; letter-spacing: .01em !important;
-  text-transform: none !important;
-}
-#connor-intro-play:hover { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
-.connor-section-title { font: 600 13px 'Inter', sans-serif; }
-.connor-source-card { border-left: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
-.connor-source-title { font: 500 13px 'Inter', sans-serif; }
-.connor-source-meta, .connor-tools, .connor-empty-source { font: 400 11px/1.65 'IBM Plex Mono', monospace; }
-.connor-pill { border-radius: 5px; padding: 4px 7px; font: 500 10px/1.4 'IBM Plex Mono', monospace; letter-spacing: .025em; }
-.gradio-container .accordion .label-wrap, .gradio-container .accordion button.label-wrap { font: 500 12px 'Inter', sans-serif !important; }
-.connor-voice-card { border-radius: 10px; background: var(--surface-solid); }
-.connor-voice-label { font: 600 clamp(21px,2.6vw,29px)/1.2 'Inter', sans-serif; }
-.connor-voice-status { border-radius: 7px; font: 500 11px/1.4 'IBM Plex Mono', monospace; }
-.connor-voice-status[data-state="speaking"], .connor-voice-status[data-state="processing"],
-.connor-voice-status[data-state="connecting"], .connor-voice-status[data-state="requesting"],
-.connor-voice-status[data-state="calibrating"], .connor-voice-status[data-state="confirming"] { animation: none !important; }
-.connor-thinking { color: var(--muted); animation: none !important; }
-.connor-voice-actions button {
-  border-radius: 7px; font: 600 11px 'Inter', sans-serif;
-  letter-spacing: .01em; text-transform: none;
-}
-.connor-state-legend, .connor-caution { font: 400 11px/1.65 'Inter', sans-serif; }
-.gradio-container button:focus-visible, #connor-theme-toggle:focus-visible,
-.connor-voice-actions button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
-@media (max-width: 860px) { .connor-intro { grid-template-columns: 1fr; gap: 18px; } }
-@media (max-width: 760px) {
-  .connor-nav { padding: 7px 0 13px; }
-  .connor-intro { padding: 22px 0 18px; }
-  .connor-wordmark { font-size: clamp(32px,8vw,42px); }
-  .connor-intro-aside { padding: 16px; }
-  .connor-pillar { grid-template-columns: minmax(100px,.8fr) minmax(0,1.5fr); }
-  #connor-theme-toggle { position: static; width: 34px; height: 34px; }
-}
-
 """
 
 APP_JS = r"""() => {
@@ -1276,7 +1133,7 @@ APP_JS = r"""() => {
     const lk = document.createElement('link');
     lk.rel = 'stylesheet';
     lk.dataset.connorFonts = '1';
-    lk.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap';
+    lk.href = 'https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600&family=Roboto+Serif:opsz,wght@8..144,400;8..144,500;8..144,600&display=swap';
     document.head.appendChild(lk);
   }
 
@@ -1432,7 +1289,7 @@ APP_JS = r"""() => {
     }, { passive: true });
     rebuildGrid(); scheduleDraw();
   }
-  // Keep the interface static and focused: no pointer tracking or animated grid.
+  bindAtmosphere();
 
   /* ---- Activity labels (mirrors ACTIVITY_LABELS in Python) ---- */
   const ACTIVITY_LABELS = {
@@ -2551,7 +2408,7 @@ class ConnorGradioUI:
 
     def _build(self):
         gr = self.gr
-        kwargs = {"title": "CONNOR · Workplace support", "css": CSS}
+        kwargs = {"title": "CONNOR · HR & IT helpdesk", "css": CSS}
         try:
             with gr.Blocks(**kwargs, js=APP_JS, head=HEAD_HTML) as demo:
                 self._build_ui(gr)
@@ -2572,32 +2429,31 @@ class ConnorGradioUI:
       <div class="connor-mark" aria-hidden="true">C</div>
       <div class="connor-brand-meta">
         <div class="connor-name">C.O.N.N.O.R.</div>
-        <div class="connor-sub">HR &amp; IT SUPPORT</div>
+        <div class="connor-sub">Workplace Operations Assistant</div>
       </div>
     </div>
     <div class="connor-nav-right">
-      <span class="connor-mode-pill"><span class="connor-mode-dot" aria-hidden="true"></span>DEMO WORKSPACE</span>
+      <span class="connor-mode-pill"><span class="connor-mode-dot" aria-hidden="true"></span>Local · Guarded · Zero-Cost</span>
       <button id="connor-theme-toggle" type="button" aria-label="Toggle appearance" title="Toggle appearance">◐</button>
     </div>
   </header>
   <section class="connor-intro">
     <div class="connor-intro-copy">
-      <div class="connor-eyebrow">WORKPLACE SUPPORT</div>
-      <h1 class="connor-wordmark">Workplace support, in one place.</h1>
-      <div class="connor-acronym">CONNOR · Conversational Operations Navigator for Needs, Onboarding &amp; Resolution</div>
-      <p class="connor-tagline">Ask about policies, employee services, or IT support. See the sources behind policy answers.</p>
+      <div class="connor-eyebrow">People <span class="connor-eyebrow-sep">·</span> Policy <span class="connor-eyebrow-sep">·</span> IT</div>
+      <h1 class="connor-wordmark">C<span class="dot">.</span>O<span class="dot">.</span>N<span class="dot">.</span>N<span class="dot">.</span>O<span class="dot">.</span>R<span class="dot">.</span></h1>
+      <div class="connor-acronym">Conversational Operations Navigator for Needs, Onboarding &amp; Resolution</div>
+      <p class="connor-tagline">Your workplace helpdesk, thoughtfully connected. Workplace support, grounded in your policies.</p>
     </div>
-    <aside class="connor-intro-aside" aria-label="What you can do">
-      <div class="connor-aside-heading">What you can do</div>
-      <div class="connor-pillar"><span class="connor-pillar-name">Policy</span><span class="connor-pillar-desc">Find answers in the workplace documents available to this demo.</span></div>
-      <div class="connor-pillar"><span class="connor-pillar-name">Employee services</span><span class="connor-pillar-desc">Check the leave balance and equipment assigned to your demo account.</span></div>
-      <div class="connor-pillar"><span class="connor-pillar-name">IT support</span><span class="connor-pillar-desc">Understand IT processes and create a helpdesk ticket.</span></div>
+    <aside class="connor-intro-aside" aria-label="Capabilities">
+      <div class="connor-pillar"><span class="connor-pillar-name">People</span><span class="connor-pillar-desc">HR policies, leave rules, and authorized employee services for your account.</span></div>
+      <div class="connor-pillar"><span class="connor-pillar-name">Policy</span><span class="connor-pillar-desc">Grounded answers from workplace documents with explicit source citations.</span></div>
+      <div class="connor-pillar"><span class="connor-pillar-name">IT</span><span class="connor-pillar-desc">Equipment, access rules, troubleshooting, and helpdesk ticket creation.</span></div>
     </aside>
   </section>
 </div>"""
         )
         with gr.Tabs():
-            with gr.Tab("Ask CONNOR"):
+            with gr.Tab("Text conversation"):
                 with gr.Column(elem_classes=["connor-panel", "connor-chat-panel"]):
                     chatbot = gr.Chatbot(
                         type="messages",
@@ -2618,7 +2474,7 @@ class ConnorGradioUI:
                         )
                         send = gr.Button("Send", variant="primary", scale=1, elem_classes=["connor-primary"])
                     with gr.Row(elem_classes=["connor-examples"]):
-                        gr.Markdown("Try asking: **How do I request annual leave?** · **What is my remaining leave balance?** · **What IT assets are assigned to me?**")
+                        gr.Markdown("Suggested: **How do I request annual leave?** · **What is my remaining leave balance?** · **What IT assets are assigned to me?**")
                     if self.voice_enabled:
                         with gr.Row(elem_classes=["connor-intro-bar"]):
                             intro_play = gr.Button("Play introduction", elem_id="connor-intro-play")
