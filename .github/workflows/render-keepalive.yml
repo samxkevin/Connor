@@ -16,41 +16,54 @@ permissions:
 
 concurrency:
   group: connor-render-keepalive
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ping:
     name: Wake and verify the CONNOR agent
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 10
     steps:
-      - name: Wait for the agent and check its homepage
+      - name: Wake Render, wait for the agent and verify the homepage
         shell: bash
         run: |
           set -euo pipefail
-          ready_url="https://connor-live-m5yk.onrender.com/health/agent-ready"
-          home_url="https://connor-live-m5yk.onrender.com/"
-          ready=0
-          for attempt in $(seq 1 12); do
-            code="$(curl --silent --show-error --output /tmp/connor-ready.json --write-out '%{http_code}' --max-time 10 "$ready_url" || true)"
-            echo "Agent readiness attempt ${attempt}/12: HTTP ${code:-no response}"
-            if [[ "$code" == "200" ]]; then
-              cat /tmp/connor-ready.json || true
-              ready=1
-              break
-            fi
-            sleep 5
-          done
-          if [[ "$ready" != "1" ]]; then
-            echo "CONNOR agent did not become ready within the retry window."
-            cat /tmp/connor-ready.json || true
-            exit 1
-          fi
+          base_url="https://connor-live-m5yk.onrender.com"
 
-          home_code="$(curl --silent --show-error --output /tmp/connor-home.html --write-out '%{http_code}' --max-time 15 "$home_url" || true)"
-          echo "Homepage HTTP ${home_code:-no response}"
-          if [[ "$home_code" != "200" ]]; then
-            cat /tmp/connor-home.html || true
-            exit 1
-          fi
-          echo "CONNOR agent and homepage are responding."
+          wait_for_http_200() {
+            local url="$1"
+            local label="$2"
+            local attempts="$3"
+            local body="/tmp/connor-${label}.body"
+            local code=""
+
+            for attempt in $(seq 1 "$attempts"); do
+              code="$(curl --silent --show-error --output "$body" --write-out '%{http_code}' --connect-timeout 5 --max-time 8 "$url" || true)"
+              echo "${label} attempt ${attempt}/${attempts}: HTTP ${code:-no response}"
+              if [[ "$code" == "200" ]]; then
+                echo "${label} is responding."
+                return 0
+              fi
+              sleep 5
+            done
+
+            echo "${label} did not return HTTP 200."
+            if [[ -f "$body" ]]; then
+              request_id="$(grep -oiE 'Request ID: [[:alnum:]-]+' "$body" | head -n 1 || true)"
+              [[ -z "$request_id" ]] || echo "$request_id"
+              head -c 1000 "$body" || true
+              echo
+            fi
+            return 1
+          }
+
+          # The first inbound request wakes a spun-down Render Free instance.
+          # Do not check full agent readiness until the HTTP gateway is listening.
+          wait_for_http_200 "$base_url/health/ready" "gateway" 18
+
+          # Render cold-start plus CONNOR's database, MCP and Gradio bootstrap
+          # can take longer than the old 70-second retry window.
+          wait_for_http_200 "$base_url/health/agent-ready" "agent" 18
+
+          wait_for_http_200 "$base_url/" "homepage" 4
+          echo "CONNOR gateway, full agent and homepage are responding."
